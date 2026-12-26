@@ -14,6 +14,7 @@ import { g2p, zh } from "./speech.ts";
 import { hasHan, lyricsToSyllables, type DialectPreset, type Lang, type Syllable } from "../wasm/engine.ts";
 import { planSong, planNoteOn, planNoteOff, planMelisma } from "../wasm/engine.ts";
 import { EXHALE_LABEL } from "../wasm/engine.ts";
+import { singingGestures } from "./singingControls.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { nearestBody, type BodyMix } from "./body.ts";
 import { isLatin, TUNES } from "../song/tunes.ts";
@@ -279,7 +280,7 @@ function startNote(syl: Syllable, midi: number, velocity: number, body: BodyMix,
   const gs: Gesture[] = planNoteOn(syl, midi, { body, vibrato: useSing.getState().vibrato, tag, legatoFrom: from ? { syl: from.syl, midi: from.midi } : undefined });
   const breath = breathFor(velocity);
   for (const g of gs) if (g.targets.breath !== undefined) g.targets = { ...g.targets, breath: g.targets.breath * breath };
-  engine.scheduleGestures(gs);
+  engine.scheduleGestures(singingGestures(gs));
   sounding = { midi, syl, tag, note: addNote(midi, t, text) };
 }
 
@@ -288,7 +289,7 @@ function glide(midi: number, text: string): void {
   const s = sounding!;
   const t = now();
   engine.release(s.tag + 1);
-  engine.scheduleGestures(planMelisma(midi, { vibrato: useSing.getState().vibrato, tag: s.tag }));
+  engine.scheduleGestures(singingGestures(planMelisma(midi, { vibrato: useSing.getState().vibrato, tag: s.tag })));
   s.note.t1 = t;
   s.midi = midi;
   s.note = addNote(midi, t, text);
@@ -363,7 +364,7 @@ export function singNoteOff(midi: number, body: BodyMix): void {
   if (!gs.length) return;
   const tag = nextTag;
   nextTag += 2;
-  engine.scheduleGestures(gs.map((g) => ({ ...g, tag: g.label === EXHALE_LABEL ? tag + 1 : tag })));
+  engine.scheduleGestures(singingGestures(gs.map((g) => ({ ...g, tag: g.label === EXHALE_LABEL ? tag + 1 : tag }))));
   tails.push(tag);
   if (tails.length > 8) tails.shift(); // long finished by now
   exhalesLive = true;
@@ -459,7 +460,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
     t += n.beats * beat;
     return [a, t];
   });
-  const planId = engine.schedule({ gestures: plan.gestures, segments: plan.segments, end: plan.end });
+  const planId = engine.schedule({ gestures: singingGestures(plan.gestures), segments: plan.segments, end: plan.end });
   const parent: number[] = [];
   notes.forEach((n, i) => parent.push(n.syl.melisma && i > 0 ? parent[i - 1] : i));
   const shown = parent.map((p) => written(notes[p].syl));

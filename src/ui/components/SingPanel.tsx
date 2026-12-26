@@ -17,6 +17,7 @@ import { Chip, Screen } from "./Screen.tsx";
 import { LangPick } from "./LangPick.tsx";
 import { EncoderPages } from "./Encoder.tsx";
 import { noteName } from "./VoiceControls.tsx";
+import { SingingControlsPanel } from "./SingingControls.tsx";
 import type { InfoFn } from "./AnatomyView.tsx";
 
 /** epilarynx narrowing for the singer's ring (measured: +3 to +12 dB at 2.4–3.6 kHz, adult male) */
@@ -102,6 +103,9 @@ function LyricsLang() {
 }
 
 function SongControls() {
+  return inPlugin ? <LegacySongControls /> : <SingingControlsPanel />;
+}
+function LegacySongControls() {
   const source = useStore((s) => s.source);
   const setSource = useStore((s) => s.setSource);
   const epilarynx = useStore((s) => s.artic.epilarynx);
