@@ -147,10 +147,12 @@ impl Engine {
         let anatomy = crate::voice::singing::structure(body.body(), ratios);
         let mut next = HumanVoice::new(self.sample_rate, anatomy, oversample_for(self.sample_rate));
         let singing = self.voice.singing;
+        let register = self.voice.register.controls;
         let source = self.voice.source;
         let info = self.install_voice(&mut next, body);
         self.voice.set_source(&SourcePatch::from_source(&source));
         self.voice.set_singing(singing);
+        self.voice.set_register(register);
         info
     }
 

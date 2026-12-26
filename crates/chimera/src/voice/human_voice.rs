@@ -202,6 +202,8 @@ impl VoiceTelemetry {
 
 #[derive(Clone, Debug)]
 pub struct HumanVoice {
+    pub body_cover: crate::sources::body_cover::BodyCover,
+    pub register: super::register::RegisterState,
     pub singing: super::singing::SingingControls,
     onset_elapsed: f64,
     onset_active: bool,
@@ -286,6 +288,8 @@ impl HumanVoice {
         let airway = HumanAirway::new(fs, body);
         let n_tract = airway.n_ph + airway.n_or;
         let mut v = HumanVoice {
+            body_cover: crate::sources::body_cover::BodyCover::new(fs),
+            register: Default::default(),
             singing: Default::default(),
             onset_elapsed: 1.0,
             onset_active: false,
@@ -380,6 +384,16 @@ impl HumanVoice {
         self.apply_source();
     }
 
+    pub fn set_register(&mut self, controls: super::register::RegisterControls) {
+        let controls = controls.sanitized();
+        if controls.physical != self.register.controls.physical {
+            self.body_cover.reset();
+            self.register = Default::default();
+        }
+        self.register.controls = controls;
+        self.apply_source();
+    }
+
     /// Add gestures (times on the voice clock).
     pub fn schedule(&mut self, gestures: &[Gesture]) {
         self.score.add_all(gestures);
@@ -446,8 +460,8 @@ impl HumanVoice {
             g.vibrato_depth = s.vibrato_depth;
             g.effort = effort_at(s.pressure);
         }
-        self.singing.apply(g);
-        if self.singing.enabled {
+        if !self.register.controls.physical { self.singing.apply(g); }
+        if self.singing.enabled && !self.register.controls.physical {
             if let Some(abduction) = self.singing.source[3] {
                 self.base_abduction = abduction;
                 g.abduction = abduction + scored;
@@ -479,7 +493,17 @@ impl HumanVoice {
                 // takes beyond the lower airways' own, a passive R_dc + R·s/(s + ωc)
                 self.lung_flow += lung_coef * (net.u[lung_port] - self.lung_flow);
                 net.set_fixed_pressure(lungs, self.p_lung_now + lung_excess * self.lung_flow);
-                let a = self.glottis.next(net.p[sub_node] - net.p[supra]);
+                let dp = net.p[sub_node] - net.p[supra];
+                let mut a = self.glottis.next(dp);
+                if self.register.controls.physical && self.singing.enabled {
+                    let physical = self.body_cover.next(dp);
+                    // Unvoiced consonants and stops still follow phonetic gestures.
+                    let gp = &self.glottis.params;
+                    let openness = clamp(gp.abduction / 0.08, 0.0, 1.0);
+                    a = (physical * (1.0 - openness) + gp.abduction + gp.chink) * (1.0 - 0.98 * gp.closure);
+                    self.glottis.f0_now = self.body_cover.measured_f0;
+                    self.glottis.voicing = if self.body_cover.measured_f0 > 0.0 && openness < 0.9 { 1.0 } else { 0.0 };
+                }
                 net.set_port_area(gp, a);
                 let y = net.step();
                 if self.dec.push(y) {
@@ -515,7 +539,7 @@ impl HumanVoice {
                     // glottal scope at output rate
                     self.scope_area[self.scope_pos] = a as f32;
                     self.scope_flow[self.scope_pos] = net.u[gp] as f32;
-                    let ph = self.glottis.cycle_phase();
+                    let ph = if self.register.controls.physical && self.singing.enabled {self.body_cover.phase} else {self.glottis.cycle_phase()};
                     if ph < self.last_phase {
                         self.cycle_starts[self.cycle_idx & 7] = self.scope_pos;
                         self.cycle_idx += 1;
@@ -548,6 +572,13 @@ impl HumanVoice {
         let mut breath_act = 0.0;
         let mut breath_val = 0.0;
         let mut f0_target = self.source.f0;
+        if self.register.controls.physical && self.singing.enabled {
+            self.artic.offsets = self.singing.offsets;
+            if self.register.controls.style == 3 || self.register.controls.style == 4 {
+                // A timbral coordination path, not a claim of a separate head resonator.
+                self.artic.offsets[ArticKey::Epilarynx.index()] += 0.15;
+            }
+        }
         if self.score.size() > 0 {
             self.score.blend_all(t, &mut self.blend);
             let b = &self.blend;
@@ -635,7 +666,7 @@ impl HumanVoice {
         // vocal effort follows the pressure actually applied: a harder breath (a louder sung note)
         // gives wider, sharper-closing pulses, as in real phonation, not just more flow
         self.glottis.params.effort = effort_at(self.source.pressure * self.gate);
-        if self.singing.enabled {
+        if self.singing.enabled && !self.register.controls.physical {
             if let Some(effort) = self.singing.source[6] { self.glottis.params.effort = effort; }
         }
         // pitch glide: scored note pitch uses score_glide (floored at 30 ms) while unscored pitch
@@ -653,6 +684,14 @@ impl HumanVoice {
             self.bend_sm *= pow(self.bend / self.bend_sm, 1.0 - exp(-dt / gb));
         }
         self.glottis.params.f0 = self.f0 * self.bend_sm;
+        if self.register.controls.physical && self.singing.enabled {
+            let vibrato = pow(2.0, self.glottis.params.vibrato_depth * crate::math::sin(2.0 * PI * self.source.vibrato_rate * self.clock) / 1200.0);
+            self.register.update(self.glottis.params.f0 * vibrato, self.body_cover.measured_f0, self.gate > 0.2, dt);
+            self.body_cover.q = self.register.q;
+            self.body_cover.weight = self.register.weight;
+            self.body_cover.adduction = self.register.adduction;
+            self.body_cover.damping = self.register.controls.damping;
+        }
         // smoothed mean flow per tract node (for particle speeds)
         let a = 1.0 - exp(-dt / 0.03);
         let n_ph = self.airway.n_ph;
