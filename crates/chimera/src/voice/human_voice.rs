@@ -202,6 +202,9 @@ impl VoiceTelemetry {
 
 #[derive(Clone, Debug)]
 pub struct HumanVoice {
+    pub singing: super::singing::SingingControls,
+    onset_elapsed: f64,
+    onset_active: bool,
     pub fs_out: f64,
     pub m: usize,
     pub fs: f64,
@@ -283,6 +286,9 @@ impl HumanVoice {
         let airway = HumanAirway::new(fs, body);
         let n_tract = airway.n_ph + airway.n_or;
         let mut v = HumanVoice {
+            singing: Default::default(),
+            onset_elapsed: 1.0,
+            onset_active: false,
             fs_out,
             m,
             fs,
@@ -368,6 +374,12 @@ impl HumanVoice {
         self.apply_source();
     }
 
+    pub fn set_singing(&mut self, controls: super::singing::SingingControls) {
+        self.singing = controls.sanitized();
+        self.artic.offsets = if self.singing.enabled { self.singing.offsets } else { [0.0; N_ARTIC] };
+        self.apply_source();
+    }
+
     /// Add gestures (times on the voice clock).
     pub fn schedule(&mut self, gestures: &[Gesture]) {
         self.score.add_all(gestures);
@@ -433,6 +445,13 @@ impl HumanVoice {
         if self.score.size() == 0 {
             g.vibrato_depth = s.vibrato_depth;
             g.effort = effort_at(s.pressure);
+        }
+        self.singing.apply(g);
+        if self.singing.enabled {
+            if let Some(abduction) = self.singing.source[3] {
+                self.base_abduction = abduction;
+                g.abduction = abduction + scored;
+            }
         }
     }
 
@@ -582,13 +601,23 @@ impl HumanVoice {
         // into silence), including the moments just after its breath gesture has ended; the slow
         // release is for the performer's note-offs
         self.score_breath_hold = if breath_act > 0.0 { 0.15 } else { js_max(0.0, self.score_breath_hold - dt) };
-        let tau = if gate_goal > self.gate {
+        let mut tau = if gate_goal > self.gate {
             0.025
         } else if self.score_breath_hold > 0.0 {
             0.02
         } else {
             0.07
         };
+        if self.singing.enabled {
+            tau = if gate_goal > self.gate { self.singing.attack.unwrap_or(tau) } else { self.singing.release.unwrap_or(tau) };
+            let active = gate_goal > 0.01;
+            if active && !self.onset_active { self.onset_elapsed = 0.0; }
+            self.onset_active = active;
+            self.onset_elapsed += dt;
+            if active && self.singing.onset_breath > 0.0 {
+                self.glottis.params.abduction += 0.04 * self.singing.onset_breath * exp(-self.onset_elapsed / 0.08);
+            }
+        }
         self.gate += (gate_goal - self.gate) * (1.0 - exp(-dt / tau));
         // a breath let go decays toward zero for ever, and a denormal lung pressure makes denormals
         // of the whole airway (see `AirwayNetwork::flush_tiny`): nothing is nothing
@@ -606,10 +635,14 @@ impl HumanVoice {
         // vocal effort follows the pressure actually applied: a harder breath (a louder sung note)
         // gives wider, sharper-closing pulses, as in real phonation, not just more flow
         self.glottis.params.effort = effort_at(self.source.pressure * self.gate);
+        if self.singing.enabled {
+            if let Some(effort) = self.singing.source[6] { self.glottis.params.effort = effort; }
+        }
         // pitch glide: scored note pitch uses score_glide (floored at 30 ms) while unscored pitch
         // follows source.glide; pitch bend uses bend_glide if set, else 30 ms when scored and
         // source.glide otherwise
-        let g = if self.score_f0.is_some() { js_max(SCORE_GLIDE, self.score_glide) } else { js_max(0.002, self.source.glide) };
+        let mut g = if self.score_f0.is_some() { js_max(SCORE_GLIDE, self.score_glide) } else { js_max(0.002, self.source.glide) };
+        if self.singing.enabled && self.score_f0.is_some() { g = self.singing.glide.unwrap_or(g); }
         self.f0 *= pow(f0_target / self.f0, 1.0 - exp(-dt / g));
         let gb = match self.bend_glide {
             Some(b) => js_max(0.002, b),

@@ -141,6 +141,19 @@ impl Engine {
         self.voice.set_source(values);
     }
 
+    /// Called only while stopped: rebuilding a differently shaped airway allocates.
+    pub fn set_singing_structure(&mut self, ratios: [f64; 4]) -> VoiceInfo {
+        let body = self.body;
+        let anatomy = crate::voice::singing::structure(body.body(), ratios);
+        let mut next = HumanVoice::new(self.sample_rate, anatomy, oversample_for(self.sample_rate));
+        let singing = self.voice.singing;
+        let source = self.voice.source;
+        let info = self.install_voice(&mut next, body);
+        self.voice.set_source(&SourcePatch::from_source(&source));
+        self.voice.set_singing(singing);
+        info
+    }
+
     /// Bend the voice's pitch by this ratio (1: none), on top of whatever it is singing.
     pub fn set_bend(&mut self, ratio: f64) {
         self.voice.bend = ratio;

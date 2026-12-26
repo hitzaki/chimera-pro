@@ -57,6 +57,7 @@ fn bounded(k: ArticKey) -> bool {
 
 #[derive(Clone, Debug)]
 pub struct ArticulatorBank {
+    pub offsets: [f64; N_ARTIC],
     pub x: HumanArtic,
     pub v: [f64; N_ARTIC],
     pub target: HumanArtic,
@@ -77,7 +78,7 @@ impl Default for ArticulatorBank {
 
 impl ArticulatorBank {
     pub fn new() -> Self {
-        let mut b = ArticulatorBank { x: NEUTRAL, v: [0.0; N_ARTIC], target: NEUTRAL, tip_free: true, speed: [1.0; N_ARTIC], omega: ARTIC_SPECS.map(|s| 2.0 * PI * s.hz), effective: NEUTRAL };
+        let mut b = ArticulatorBank { offsets: [0.0; N_ARTIC], x: NEUTRAL, v: [0.0; N_ARTIC], target: NEUTRAL, tip_free: true, speed: [1.0; N_ARTIC], omega: ARTIC_SPECS.map(|s| 2.0 * PI * s.hz), effective: NEUTRAL };
         let tip = rest_tip(NEUTRAL.jaw, NEUTRAL.tb_x, NEUTRAL.tb_y);
         b.x.tt_x = tip.x;
         b.target.tt_x = tip.x;
@@ -130,6 +131,11 @@ impl ArticulatorBank {
                     }
                     sp *= b.speed;
                 }
+            }
+            // Strong consonant targets keep their closures; vowel targets have strength 1.
+            if self.offsets[i] != 0.0 {
+                let freedom = blend.map_or(1.0, |b| (2.0 - b[i].weight).clamp(0.0, 1.0));
+                tgt += self.offsets[i] * freedom;
             }
             let s = ARTIC_SPECS[i];
             if tgt < s.min {
