@@ -111,7 +111,7 @@ export function SingingControlsPanel() {
       <div className="singing-parameter-grid">{sourceSpecs.map(([cn, en, min, max, fallback, unit], index) => {
         const key = SINGING_SOURCE[index], value = s.controls.source[key];
         return <div key={key} className="singing-override">
-          <label><input type="checkbox" checked={value != null} onChange={(event) => s.edit({ controls: { ...s.controls, source: { ...s.controls.source, [key]: event.target.checked ? fallback : null } } })} />{label("手动", "Manual")} · {label(cn, en)}</label>
+          <label><input type="checkbox" checked={value != null} onChange={(event) => s.edit({ controls: { ...s.controls, source: { ...s.controls.source, [key]: event.target.checked ? Math.min(max, Math.max(min, effective?.[index] ?? fallback)) : null } } })} />{label("手动", "Manual")} · {label(cn, en)}</label>
           <fieldset disabled={value == null}><Encoder slot={index} label={label(cn, en)} value={value ?? fallback} min={min} max={max} onChange={(value) => s.edit({ controls: { ...s.controls, source: { ...s.controls.source, [key]: value } } })} format={(v) => value == null ? { value: label("自动", "Auto"), unit: "" } : number(unit, 3)(v)} /></fieldset>
         </div>;
       })}</div>
