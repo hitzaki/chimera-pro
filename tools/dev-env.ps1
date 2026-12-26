@@ -8,6 +8,7 @@ $env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
 $env:npm_config_cache = Join-Path $workspace '.npm-cache'
 $env:BUN_INSTALL_CACHE_DIR = Join-Path $workspace '.cache\bun'
 $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $workspace '.cache\playwright'
+$env:LIBRARY_PATH = Join-Path $workspace '.tools\gnu-compat'
 $env:PATH = (@(
     (Join-Path $workspace '.tools\cargo\bin'),
     (Join-Path $workspace '.tools\w64devkit\bin'),
