@@ -2954,3 +2954,39 @@ html:lang(zh-CN) .enc-label { font-size: 13px; line-height: 1.5; }
 }
 .language-switch .active { color: var(--white); font-weight: 600; }
 .language-switch:hover { border-color: var(--blue); }
+.screen { border-radius: 5px; background: #010609; }
+.screen-head { padding-bottom: 7px; }
+.enc-tabs { padding: 3px 0 7px; gap: 5px; }
+.enc-tab { border-radius: 4px; min-height: 30px; }
+.enc-tab.on { background: #092134; }
+.play-hint { flex: 1 1 180px; color: var(--label); font-size: 12px; line-height: 1.8; }
+.parameter-help { margin-top: 8px; border-top: 1px solid var(--frame); padding-top: 7px; color: var(--label); font-size: 12px; }
+.parameter-help summary { cursor: pointer; padding: 3px 0; color: var(--label); }
+.parameter-help dl { margin: 10px 0 0; display: grid; gap: 10px; }
+.parameter-help dt { color: var(--white); font-size: 13px; }
+.parameter-help dt span { margin-left: 6px; color: var(--label); font-size: 12px; }
+.parameter-help dd { margin: 4px 0 0; line-height: 1.8; }
+.right-play {
+  grid-template-rows: auto minmax(min-content, 200fr) minmax(min-content, 200fr) auto minmax(min-content, 172fr) auto;
+  grid-template-areas: "act act act" "tube tube folds" "spec spec spec" "vowels voice voice" "keys keys keys" "guide guide guide";
+}
+.organ-guide { grid-area: guide; border: 1px solid var(--frame); border-radius: 5px; background: #020b10; padding: 12px 14px; font-size: 13px; }
+.organ-guide summary { color: var(--white); cursor: pointer; line-height: 1.6; }
+.organ-guide summary span { display: inline-block; margin-left: 14px; color: var(--label); font-size: 12px; }
+.organ-guide-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-top: 16px; }
+.organ-guide-item strong { font-size: 13px; font-weight: 500; }
+.organ-guide-item p { color: var(--label); font-size: 12px; line-height: 1.85; margin: 5px 0 0; }
+.guide-note { grid-column: 1 / -1; border-top: 1px solid var(--frame); padding-top: 12px; margin: 0; color: var(--label); font-size: 12px; line-height: 1.85; }
+@media (max-width: 1100px) {
+  .right-play { grid-template-rows: none; grid-template-areas: "act act" "tube folds" "spec spec" "vowels vowels" "voice voice" "keys keys" "guide guide"; }
+}
+@media (max-width: 640px) {
+  .topbar { gap: 12px; }
+  .topbar-right { width: 100%; flex-wrap: wrap; }
+  .topbar > .segmented { flex-wrap: wrap; }
+  .language-switch { margin-right: auto; }
+  .right-play { grid-template-areas: "act" "keys" "vowels" "voice" "guide" "tube" "folds" "spec"; }
+  .organ-guide-body { grid-template-columns: minmax(0, 1fr); }
+  .organ-guide summary span { display: block; margin: 5px 0 0 16px; }
+  .enc-label { min-height: 20px; }
+}

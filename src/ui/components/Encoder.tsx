@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { currentRevision } from "../../audio/pluginBridge.ts";
 import { SLOTS } from "../colors.ts";
-import { useLocale, useT } from "../i18n.ts";
+import { helpFor, useLocale, useT } from "../i18n.ts";
 
 export interface EncoderSpec {
   label: string;
@@ -51,7 +51,7 @@ export function Encoder(props: EncoderSpec & { slot: number }) {
   const arc = pos > 0.002 ? `M${x0.toFixed(2)} ${y0.toFixed(2)}A30 30 0 ${pos * 270 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}` : "";
   return (
     <div className="encoder" style={{ "--slot": color } as React.CSSProperties}>
-      <label className="enc-label" htmlFor={id}>
+      <label className="enc-label" htmlFor={id} title={helpFor(label)}>
         {t(label)}
       </label>
       <div
@@ -93,7 +93,7 @@ export function Encoder(props: EncoderSpec & { slot: number }) {
         <input
           id={id}
           className="enc-input"
-
+          title={helpFor(label)}
           type="range"
           {...(step && !log
             ? { min, max, step, value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(Number(e.target.value)) }
@@ -173,6 +173,10 @@ export function EncoderPages(props: { pages: EncoderPage[]; footer?: ReactNode; 
       <div className={`enc-row cols-${cols}`} role="group" aria-label={t(p.name)}>
         {Array.from({ length: cols }, (_, i) => i).map((i) => (p.encoders[i] ? <Encoder key={`${p.name}-${p.encoders[i].label}`} {...p.encoders[i]} slot={i} /> : <div key={`empty-${i}`} className="encoder empty" aria-hidden="true" />))}
       </div>
+      {p.encoders.some((encoder) => helpFor(encoder.label)) && <details className="parameter-help">
+        <summary>{zh ? "这些参数控制什么？" : "What do these parameters control?"}</summary>
+        <dl>{p.encoders.filter((encoder) => helpFor(encoder.label)).map((encoder) => <div key={encoder.label}><dt>{t(encoder.label)} <span lang="en">{zh ? encoder.label : ""}</span></dt><dd>{helpFor(encoder.label)}</dd></div>)}</dl>
+      </details>}
       {props.footer && <div className="enc-footer">{props.footer}</div>}
     </div>
   );

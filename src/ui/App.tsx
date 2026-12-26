@@ -23,6 +23,7 @@ import { BodyPad } from "./components/BodyPad.tsx";
 import { ResizeGrip } from "./components/ResizeGrip.tsx";
 import { presetOf, PRESETS } from "./body.ts";
 import { setLocale, useLocale, useT } from "./i18n.ts";
+import { OrganGuide } from "./components/OrganGuide.tsx";
 
 // three.js only loads when the 3D view is first shown
 const AnatomyView3D = lazy(() => import("./components/AnatomyView3D.tsx").then((m) => ({ default: m.AnatomyView3D })));
@@ -169,6 +170,7 @@ function LeftScreen() {
 
 /** Play's main button: breathe (the voice sounds while it's on), and Whisper beside it. */
 function PlayActions() {
+  const locale = useLocale();
   const hold = useStore((s) => s.hold);
   const toggleBreath = useStore((s) => s.toggleBreath);
   const voiced = useStore((s) => s.source.voiced);
@@ -179,6 +181,7 @@ function PlayActions() {
       <Chip on={!voiced} onClick={() => setSource({ voiced: !voiced })}>
         Whisper
       </Chip>
+      <span className="play-hint">{locale === "zh-CN" ? "先开始发声，再拖动器官或调整旋钮。空格键可开始 / 停止。" : "Start the voice, then drag the organs or adjust the dials. Space starts / stops."}</span>
     </ActionBar>
   );
 }
@@ -206,6 +209,7 @@ function PlayRight() {
       <Screen className="s-keys" title="Keys" sub={`${Math.round(f0)} Hz`} tools={<MidiButton />}>
         <Keys />
       </Screen>
+      <OrganGuide />
     </div>
   );
 }

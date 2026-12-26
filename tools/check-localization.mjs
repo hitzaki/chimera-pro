@@ -46,8 +46,14 @@ try {
   await page.getByRole("radio", { name: "发声实验", exact: true }).click();
   for (const tab of ["声源", "音色", "音高", "口型", "舌部", "喉部"]) {
     await page.locator(".enc-tab").getByText(tab, { exact: true }).click();
+    await page.locator(".parameter-help summary").click();
+    assert((await page.locator(".parameter-help dd").count()) > 0);
+    await page.locator(".parameter-help summary").click();
   }
   await page.locator(".enc-tab").getByText("声源", { exact: true }).click();
+  await page.locator(".organ-guide summary").click();
+  assert((await page.locator(".organ-guide-body").innerText()).includes("Shift"));
+  await page.locator(".organ-guide summary").click();
   for (const mode of ["朗读", "演唱", "动物声场", "口技节奏", "发声实验"]) {
     await page.getByRole("radio", { name: mode, exact: true }).click();
     await page.waitForTimeout(200);
@@ -66,7 +72,7 @@ try {
   await page.locator(".language-switch").click();
   await page.getByRole("radio", { name: "发声实验", exact: true }).click();
   checks.push("Interface language switching preserves entered text and the pronunciation language.");
-  checks.push("All five modes render in Chinese; all six parameter groups switch correctly.");
+  checks.push("All five modes render in Chinese; all six parameter groups and organ guide work.");
   await page.waitForFunction(() => window.__canvasLabels.has("软腭"));
   checks.push("Canvas organ names are translated.");
   const literalWord = await page.evaluate(async () => {

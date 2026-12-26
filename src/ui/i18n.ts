@@ -102,3 +102,27 @@ export function useLocale(): Locale {
 }
 export function useT(): typeof translate { useLocale(); return translate; }
 
+/** Short explanations shared by dial tooltips and the visible, keyboard-accessible help. */
+export const parameterHelp: Record<string, [string, string]> = {
+  Pitch: ["声带振动的基频。数值越高，听起来越高；与元音的共鸣位置不同。", "Vocal-fold fundamental frequency. Higher values raise pitch, independently of vowel resonance."],
+  Breath: ["肺部提供的气压。增大通常会增强发声；它不是气声比例。", "Pressure supplied by the lungs. More pressure usually strengthens the voice; this is not breathiness."],
+  Pressed: ["模型中的声源压紧控制，改变声门脉冲形状与音色。", "The model's source tension control changes the glottal pulse and voice quality."],
+  Vibrato: ["音高周期性摆动的幅度，单位为音分；100 音分等于一个半音。", "Depth of periodic pitch variation, in cents. 100 cents equal one semitone."],
+  Bright: ["调节声源的明亮程度，影响高频谐波。", "Adjusts source brightness and upper harmonics."],
+  Breathy: ["调节声源中的气流噪声，越大越有漏气感；气声不等于假声。", "Adds airflow noise to the source. Breathiness is distinct from falsetto."],
+  Rough: ["增加声源的不规则变化，让声音更粗糙。", "Adds irregular source variation for a rougher voice."],
+  Fry: ["增加低频脉冲式的气泡音特征。", "Adds the low, pulsed quality of vocal fry."],
+  Glide: ["切换音符时过渡到目标音高所需的时间，越大滑音越慢。", "Time to glide to a new note. Larger values make the transition slower."],
+  Rounding: ["改变唇宽，数值越大嘴唇越圆。", "Changes lip width. Higher values make the lips rounder."],
+  "Lips open": ["嘴唇之间的开口；闭合可阻断气流。", "Opening between the lips. Closure can block airflow."],
+  Protrude: ["嘴唇向前伸出的程度，会改变声道出口和共振。", "Lip protrusion changes the tract outlet and resonance."],
+  Jaw: ["下颌开度，改变口腔空间；不是音量旋钮。", "Jaw opening changes the oral cavity, rather than directly setting volume."],
+  Root: ["舌根前后位移，改变咽部空间。", "Tongue-root displacement changes the pharyngeal space."],
+  "Tip curl": ["控制舌尖卷曲，影响卷舌类发音。", "Controls tongue-tip curling for retroflex articulation."],
+  Lateral: ["调节舌侧气流通道，影响边音特征。", "Adjusts side channels around the tongue for lateral sounds."],
+  "Soft palate": ["控制通向鼻腔的开口面积。关闭表示切断鼻腔通路，不是关闭嘴巴。", "Controls the nasal port area. Shut means the nose is disconnected, not that the mouth is closed."],
+  Larynx: ["上下移动喉部，改变声道长度与共鸣；不直接设置音高。", "Larynx height changes tract length and resonance, rather than directly setting pitch."],
+  Twang: ["收窄声门上方的喉口，改变声音的集中感与明亮度。", "Narrows the epilarynx above the glottis, changing resonance and brightness."],
+  "False folds": ["调节假声带区域收窄；假声带与假声是不同概念。", "Controls ventricular-fold constriction. False folds are distinct from falsetto."],
+};
+export function helpFor(key: string): string | undefined { return parameterHelp[key]?.[locale === "zh-CN" ? 0 : 1]; }
