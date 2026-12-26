@@ -5,7 +5,7 @@
  * `initChimera()` must resolve before anything calls into the engine (main.tsx awaits it).
  */
 type Fn = (...a: number[]) => number;
-import { SINGING_VERSION } from "./singing.ts";
+import { SINGING_VERSION, REGISTER_VERSION } from "./singing.ts";
 export interface ChimeraExports {
   memory: WebAssembly.Memory;
   chimera_alloc: Fn;
@@ -39,6 +39,9 @@ export function initChimera(source?: BufferSource | string): Promise<void> {
       throw new Error("演唱引擎版本不匹配，请重新构建本地 WASM / Rebuild the local WASM engine.");
     }
     module = mod;
+    if (typeof exports.chimera_register_version !== "function" || exports.chimera_register_version() !== REGISTER_VERSION) {
+      exports=null; module=null; throw new Error("声区引擎版本不匹配，请重新构建 WASM / Rebuild the register engine.");
+    }
   })();
   loading.catch(() => (loading = null)); // a failed load may be retried
   return loading;

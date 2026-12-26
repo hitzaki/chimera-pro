@@ -47,6 +47,44 @@ pub const LAYOUT_VERSION: u32 = 1;
 #[unsafe(no_mangle)]
 pub extern "C" fn chimera_singing_version() -> u32 { 1 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn chimera_register_version() -> u32 { 1 }
+
+/// Register controls are independent of the existing singing buffer ABI.
+/// Returns 1 if switching models while sounding, otherwise 0.
+///
+/// # Safety
+/// `h` must be a live handle. Fill its value area before calling.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn engine_set_register(h: *mut Handle) -> u32 {
+    let h=unsafe {&mut *h};
+    let v=&h.values;
+    let physical=v[0]==1.0;
+    // Switching the solver resets tissue state, so reject model changes while sounding.
+    if h.engine.voice().singing.enabled && physical!=h.engine.voice().register.controls.physical && h.engine.voice().gate>0.01 { return 1; }
+    h.engine.voice_mut().set_register(chimera::voice::register::RegisterControls {
+        physical, style: if v[1].is_finite() {v[1].max(0.0) as u32}else{0},
+        weight:v[2],adduction:v[3],damping:v[4],transition:v[5],
+        tension:if v[6].is_finite(){Some(v[6])}else{None},
+    });
+    0
+}
+
+/// Snapshot: active, intent, target Hz, measured Hz, Q, cover weight, adduction,
+/// contact fraction, three openings, numerical fault, out of range, minimum area.
+///
+/// # Safety
+/// `h` must be a live handle. The shared value area is overwritten.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn engine_register_values(h: *mut Handle) -> *const f64 {
+    let h=unsafe {&mut *h}; let voice=h.engine.voice();
+    let r=&voice.register; let b=&voice.body_cover; let a=b.openings();
+    h.values[..14].copy_from_slice(&[if r.controls.physical && voice.singing.enabled {1.0}else{0.0},r.controls.style as f64,
+        r.target,b.measured_f0,r.q,r.weight,r.adduction,b.contact,a[0],a[1],a[2],
+        if b.fault {1.0}else{0.0},if r.out_of_range {1.0}else{0.0},b.area]);
+    h.values.as_ptr()
+}
+
 /// Fixed value-area layout: 10 optional source overrides (NaN = auto), 17 offsets,
 /// attack, release, onset breath, glide. No JSON or allocation on this path.
 #[unsafe(no_mangle)]

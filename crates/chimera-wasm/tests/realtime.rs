@@ -32,6 +32,42 @@ fn allocs() -> usize {
 }
 
 #[test]
+fn physical_register_abi_is_allocation_free_and_rejects_busy_model_changes() {
+    assert_eq!(chimera_register_version(), 1);
+    let h = engine_new(48000.0);
+    unsafe {
+        engine_render(h, 128); // warm the existing airway buffers, as in the other ABI checks
+        let before = allocs();
+        std::slice::from_raw_parts_mut(engine_values(h), 32).fill(f64::NAN);
+        engine_set_singing(h, 1);
+        let values = std::slice::from_raw_parts_mut(engine_values(h), 32);
+        values[..7].copy_from_slice(&[1.0, 1.0, 1.0, 0.75, 1.0, 0.08, f64::NAN]);
+        assert_eq!(engine_set_register(h), 0);
+        engine_set_gate(h, 1.0);
+        for style in 1..=4 {
+            let values = std::slice::from_raw_parts_mut(engine_values(h), 32);
+            values[..7].copy_from_slice(&[1.0, style as f64, 1.0, 0.75, 1.0, 0.08, f64::NAN]);
+            assert_eq!(engine_set_register(h), 0);
+            for _ in 0..400 { engine_render(h, 128); }
+            let values = std::slice::from_raw_parts(engine_register_values(h), 14);
+            assert_eq!(values[0], 1.0);
+            assert!(values[3] > 90.0 && values[3] < 140.0);
+            assert_eq!(values[11], 0.0);
+        }
+        *engine_values(h) = 0.0;
+        assert_eq!(engine_set_register(h), 1);
+        assert_eq!(*engine_register_values(h), 1.0);
+        engine_set_gate(h, 0.0);
+        for _ in 0..400 { engine_render(h, 128); }
+        *engine_values(h) = 0.0;
+        assert_eq!(engine_set_register(h), 0);
+        assert_eq!(*engine_register_values(h), 0.0);
+        assert_eq!(allocs(), before);
+        engine_free(h);
+    }
+}
+
+#[test]
 fn singing_controls_and_diagnostics_do_not_allocate() {
     let h = engine_new(48000.0);
     unsafe {

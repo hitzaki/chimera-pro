@@ -15,6 +15,7 @@ export interface PhraseMsg {
 export type BodyName = "male" | "female" | "child";
 
 export type ToWorklet =
+  | { type: "register"; controls: import("../wasm/singing.ts").RegisterControls }
   | { type: "singing"; controls: import("../wasm/singing.ts").SingingControls }
   | { type: "singingStructure"; ratios: import("../wasm/singing.ts").StructureRatios }
   | { type: "body"; body: BodyMix }
@@ -40,6 +41,7 @@ export type ToWorklet =
   | { type: "beatHit"; id: string; note?: number; accent?: number };
 
 export interface TelemetryMessage {
+  register?: import("../wasm/singing.ts").RegisterTelemetry;
   singing?: { source: number[]; enabled: boolean; body: number[] };
   type: "telemetry";
   t: VoiceTelemetry;

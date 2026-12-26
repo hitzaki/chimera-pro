@@ -11,7 +11,7 @@ import { schedulePiece, writeSteps, fromUtf8, utf8, CONTROL_KEYS } from "../wasm
 import { TELE_HEADER, TELE_LABELS, decodeTelemetry, telemetryLength } from "./telemetry.ts";
 import type { ToWorklet, FromWorklet, TelemetryMessage } from "./protocol.ts";
 import type { BodyMix, CreatureTelemetry, Gesture } from "../wasm/types.ts";
-import { SINGING_SOURCE, SINGING_VERSION } from "../wasm/singing.ts";
+import { SINGING_SOURCE, SINGING_VERSION, REGISTER_VERSION } from "../wasm/singing.ts";
 
 // Minimal AudioWorkletGlobalScope typings
 declare const sampleRate: number;
@@ -57,6 +57,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
     this.x = new WebAssembly.Instance(options.processorOptions.module, {}).exports as unknown as Exports;
     if (typeof this.x.chimera_singing_version !== "function" || this.x.chimera_singing_version() !== SINGING_VERSION) throw new Error("Singing engine version mismatch: rebuild the local WASM engine.");
     this.h = this.x.engine_new(sampleRate);
+    if (this.x.chimera_register_version?.()!==REGISTER_VERSION) throw new Error("Register engine ABI mismatch");
     this.port.onmessage = (e: MessageEvent<ToWorklet>) => {
       if (this.failed) return;
       try {
@@ -112,6 +113,13 @@ class ChimeraProcessor extends AudioWorkletProcessor {
   private handle(m: ToWorklet): void {
     const x = this.x, h = this.h;
     switch (m.type) {
+      case "register": {
+        const s=m.controls,v=this.values();
+        v.set([s.physical?1:0,s.style,s.weight,s.adduction,s.damping,s.transition,s.tension??NaN]);
+        // Busy model changes are rejected without interrupting the playing voice.
+        x.engine_set_register(h);
+        break;
+      }
       case "singing": {
         const v = this.values(), s = m.controls;
         SINGING_SOURCE.forEach((key, i) => { v[i] = s.source[key] ?? NaN; });
@@ -273,6 +281,10 @@ class ChimeraProcessor extends AudioWorkletProcessor {
       nPh,
       nOr,
       beatStep: x.engine_beat_step(h),
+      register: (()=>{
+        const v=new Float64Array(this.mem,x.engine_register_values(h),14);
+        return {physical:v[0]!==0,style:v[1],target:v[2],measured:v[3],tension:v[4],weight:v[5],adduction:v[6],contact:v[7],openings:Array.from(v.subarray(8,11)),fault:v[11]!==0,outOfRange:v[12]!==0,area:v[13]};
+      })(),
       singing: (() => {
         const values = new Float64Array(this.mem, x.engine_singing_values(h), 15);
         return { source: Array.from(values.subarray(0, 10)), enabled: values[10] !== 0, body: Array.from(values.subarray(11, 15)) };
