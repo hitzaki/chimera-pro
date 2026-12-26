@@ -354,7 +354,9 @@ async function run(viewport: { width: number; height: number }, tag: string) {
     const tabs = page.locator(".right .enc-tab");
     for (let t = 0; t < Math.max(1, await tabs.count()); t++) {
       if (await tabs.count()) await tabs.nth(t).click();
-      const inputs = page.locator(".right .enc-input");
+      // Collapsed advanced sections and automatic/locked parameters are intentionally not
+      // keyboard-operable. Their disabled behaviour is checked by check-singing-controls.mjs.
+      const inputs = page.locator(".right .enc-input:visible:enabled");
       for (let i = 0; i < (await inputs.count()); i++) {
         const input = inputs.nth(i);
         const was = await input.inputValue();
