@@ -456,6 +456,13 @@ export class AudioEngine {
     this.send({ type: "body", body });
   }
 
+  setSinging(controls: import("../wasm/singing.ts").SingingControls): void {
+    if (!inPlugin) this.send({ type: "singing", controls });
+  }
+  setSingingStructure(ratios: import("../wasm/singing.ts").StructureRatios): void {
+    if (!inPlugin) this.send({ type: "singingStructure", ratios });
+  }
+
   gate(level: number): void {
     this.send({ type: "gate", level });
   }

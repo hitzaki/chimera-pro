@@ -11,6 +11,7 @@ import { schedulePiece, writeSteps, fromUtf8, utf8, CONTROL_KEYS } from "../wasm
 import { TELE_HEADER, TELE_LABELS, decodeTelemetry, telemetryLength } from "./telemetry.ts";
 import type { ToWorklet, FromWorklet, TelemetryMessage } from "./protocol.ts";
 import type { BodyMix, CreatureTelemetry, Gesture } from "../wasm/types.ts";
+import { SINGING_SOURCE, SINGING_VERSION } from "../wasm/singing.ts";
 
 // Minimal AudioWorkletGlobalScope typings
 declare const sampleRate: number;
@@ -54,6 +55,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
   constructor(options: { processorOptions: { module: WebAssembly.Module } }) {
     super();
     this.x = new WebAssembly.Instance(options.processorOptions.module, {}).exports as unknown as Exports;
+    if (typeof this.x.chimera_singing_version !== "function" || this.x.chimera_singing_version() !== SINGING_VERSION) throw new Error("Singing engine version mismatch: rebuild the local WASM engine.");
     this.h = this.x.engine_new(sampleRate);
     this.port.onmessage = (e: MessageEvent<ToWorklet>) => {
       if (this.failed) return;
@@ -110,6 +112,21 @@ class ChimeraProcessor extends AudioWorkletProcessor {
   private handle(m: ToWorklet): void {
     const x = this.x, h = this.h;
     switch (m.type) {
+      case "singing": {
+        const v = this.values(), s = m.controls;
+        SINGING_SOURCE.forEach((key, i) => { v[i] = s.source[key] ?? NaN; });
+        ARTIC_KEYS.forEach((key, i) => { v[i + 10] = s.offsets[key as keyof typeof s.offsets] ?? 0; });
+        v[27] = s.attack ?? NaN; v[28] = s.release ?? NaN; v[29] = s.onsetBreath; v[30] = s.glide ?? NaN;
+        x.engine_set_singing(h, s.enabled ? 1 : 0);
+        break;
+      }
+      case "singingStructure": {
+        this.values().set(m.ratios);
+        x.engine_set_singing_structure(h);
+        this.rest = null;
+        this.postReady();
+        break;
+      }
       case "body":
         x.engine_set_body(h, m.body.female, m.body.child);
         // the new voice starts with an empty score and its clock at zero: the rest would land late
@@ -256,6 +273,10 @@ class ChimeraProcessor extends AudioWorkletProcessor {
       nPh,
       nOr,
       beatStep: x.engine_beat_step(h),
+      singing: (() => {
+        const values = new Float64Array(this.mem, x.engine_singing_values(h), 15);
+        return { source: Array.from(values.subarray(0, 10)), enabled: values[10] !== 0, body: Array.from(values.subarray(11, 15)) };
+      })(),
     };
   }
 

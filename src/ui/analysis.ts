@@ -35,9 +35,9 @@ export class VoiceModel {
   private tfKey = "";
   private tf: { freqs: number[]; db: number[]; formants: number[] } | null = null;
 
-  constructor(body: BodyMix, sampleRate: number) {
+  constructor(body: BodyMix, sampleRate: number, structure?: import("../wasm/singing.ts").StructureRatios) {
     this.body = body;
-    this.model = airwayModel(body, sampleRate);
+    this.model = airwayModel(body, sampleRate, structure);
     this.bodyParams = this.model.body;
     this.tract = new TractMap(this.bodyParams);
     this.nPh = this.model.nPh;

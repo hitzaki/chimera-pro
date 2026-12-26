@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 use std::cell::RefCell;
 
 struct Model {
+    structure: [f64; 4],
     id: usize,
     body: BodyMix,
     fs: f64,
@@ -80,12 +81,13 @@ fn dispatch(st: &mut State, req: &Value) -> Res {
         "model" => {
             // the main-thread mirror of the worklet's airway: same topology and node counts
             let body: BodyMix = arg(req, "body")?;
+            let structure: [f64; 4] = req.get("structure").map(|v| serde_json::from_value(v.clone())).transpose().map_err(|e| e.to_string())?.unwrap_or([1.0; 4]);
             let fs: f64 = arg(req, "sampleRate")?;
             let m = chimera::voice::human_voice::oversample_for(fs) as f64;
-            let i = match st.models.iter().position(|x| x.body == body && x.fs == fs * m) {
+            let i = match st.models.iter().position(|x| x.body == body && x.structure == structure && x.fs == fs * m) {
                 Some(i) => i,
                 None => {
-                    st.models.push(Model { id: st.next_model, body, fs: fs * m, airway: HumanAirway::new(fs * m, body.body()) });
+                    st.models.push(Model { id: st.next_model, body, structure, fs: fs * m, airway: HumanAirway::new(fs * m, chimera::voice::singing::structure(body.body(), structure)) });
                     st.next_model += 1;
                     st.models.len() - 1
                 }

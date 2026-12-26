@@ -3,6 +3,8 @@ import { VoiceModel } from "./analysis.ts";
 import { useStore } from "./store.ts";
 import { engine } from "../audio/AudioEngine.ts";
 import { bodyKey, type BodyMix } from "./body.ts";
+import { useSingingControls } from "./singingControls.ts";
+import { inPlugin } from "../audio/pluginBridge.ts";
 
 /**
  * Shared main-thread acoustic models, most recent last (rebuilt on body / sample-rate change).
@@ -12,11 +14,11 @@ import { bodyKey, type BodyMix } from "./body.ts";
 const cache = new Map<string, VoiceModel>();
 const KEEP = 8;
 
-export function getModel(body: BodyMix, sampleRate: number): VoiceModel {
-  const key = `${bodyKey(body)}@${sampleRate}`;
+export function getModel(body: BodyMix, sampleRate: number, structure?: import("../wasm/singing.ts").StructureRatios): VoiceModel {
+  const key = `${bodyKey(body)}@${sampleRate}@${structure?.join(",") ?? "normal"}`;
   let m = cache.get(key);
   if (m) cache.delete(key);
-  else m = new VoiceModel(body, sampleRate);
+  else m = new VoiceModel(body, sampleRate, structure);
   cache.set(key, m);
   if (cache.size > KEEP) {
     const [oldest, old] = cache.entries().next().value!;
@@ -27,14 +29,17 @@ export function getModel(body: BodyMix, sampleRate: number): VoiceModel {
 }
 
 export function useModel(): React.MutableRefObject<VoiceModel | null> {
+  const mode = useStore((s) => s.mode);
+  const shape = useSingingControls((s) => s.structure);
+  const structure = !inPlugin && mode === "sing" ? shape : undefined;
   const body = useStore((s) => s.body);
   const started = useStore((s) => s.started);
   // the audio's rate drops to 32 kHz on a device that can't keep up at 48
   const light = useStore((s) => s.lightAudio);
   const ref = useRef<VoiceModel | null>(null);
-  ref.current = getModel(body, started ? engine.sampleRate : 48000);
+  ref.current = getModel(body, started ? engine.sampleRate : 48000, structure);
   useEffect(() => {
-    ref.current = getModel(body, started ? engine.sampleRate : 48000);
-  }, [body, started, light]);
+    ref.current = getModel(body, started ? engine.sampleRate : 48000, structure);
+  }, [body, started, light, structure]);
   return ref;
 }

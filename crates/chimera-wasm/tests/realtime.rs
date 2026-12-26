@@ -31,6 +31,27 @@ fn allocs() -> usize {
     ALLOCS.with(|n| n.get())
 }
 
+#[test]
+fn singing_controls_and_diagnostics_do_not_allocate() {
+    let h = engine_new(48000.0);
+    unsafe {
+        engine_render(h, 128);
+        let before = allocs();
+        let values = std::slice::from_raw_parts_mut(engine_values(h), 32);
+        values.fill(f64::NAN);
+        values[0] = 0.8;
+        values[10] = 0.05;
+        values[27] = 0.1;
+        values[29] = 0.2;
+        engine_set_singing(h, 1);
+        engine_set_gate(h, 1.0);
+        for _ in 0..40 { engine_render(h, 128); engine_singing_values(h); }
+        engine_set_singing(h, 0);
+        assert_eq!(allocs(), before);
+        engine_free(h);
+    }
+}
+
 fn write_step(rec: &mut [u8], id: &str) {
     rec[0] = id.len() as u8;
     rec[1..1 + id.len()].copy_from_slice(id.as_bytes());

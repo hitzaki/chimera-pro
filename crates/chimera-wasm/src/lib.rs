@@ -43,6 +43,48 @@ use chimera::voice::human_voice::{SourcePatch, TELE_LABELS, VoiceTelemetry};
 pub const GESTURE_RECORD: usize = 272;
 pub const STEP_RECORD: usize = 48;
 pub const LAYOUT_VERSION: u32 = 1;
+/// Independent feature ABI; gesture records remain version 1.
+#[unsafe(no_mangle)]
+pub extern "C" fn chimera_singing_version() -> u32 { 1 }
+
+/// Fixed value-area layout: 10 optional source overrides (NaN = auto), 17 offsets,
+/// attack, release, onset breath, glide. No JSON or allocation on this path.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn engine_set_singing(h: *mut Handle, enabled: u32) {
+    let h = unsafe { &mut *h };
+    let v = &h.values;
+    let mut s = chimera::voice::singing::SingingControls::default();
+    s.enabled = enabled != 0;
+    for i in 0..10 { s.source[i] = if v[i].is_finite() { Some(v[i]) } else { None }; }
+    for i in 0..17 { s.offsets[i] = if v[i + 10].is_finite() { v[i + 10] } else { 0.0 }; }
+    s.attack = if v[27].is_finite() { Some(v[27]) } else { None };
+    s.release = if v[28].is_finite() { Some(v[28]) } else { None };
+    s.onset_breath = if v[29].is_finite() { v[29] } else { 0.0 };
+    s.glide = if v[30].is_finite() { Some(v[30]) } else { None };
+    h.engine.voice_mut().set_singing(s);
+}
+
+/// Only sent while playback is stopped. Reuses the regular body-switch telemetry buffers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn engine_set_singing_structure(h: *mut Handle) {
+    let h = unsafe { &mut *h };
+    let ratios = [h.values[0], h.values[1], h.values[2], h.values[3]];
+    h.engine.set_singing_structure(ratios);
+    h.engine.telemetry(&mut h.tele);
+}
+
+/// Effective source values and active flag, copied into the existing value area.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn engine_singing_values(h: *mut Handle) -> *const f64 {
+    let h = unsafe { &mut *h };
+    let g = &h.engine.voice().glottis.params;
+    let body = h.engine.voice().airway.body;
+    h.values[..15].copy_from_slice(&[g.open_quotient, g.skew, g.closure_sharpness,
+        g.abduction, g.chink, g.amplitude, g.effort, g.jitter, g.shimmer,
+        g.diplophonia, if h.engine.voice().singing.enabled { 1.0 } else { 0.0 },
+        body.scale, body.pharynx, body.tongue_radius, body.lip_width]);
+    h.values.as_ptr()
+}
 /// Largest `engine_render` request (frames).
 pub const MAX_RENDER: usize = 4096;
 

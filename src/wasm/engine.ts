@@ -318,8 +318,8 @@ export interface AirwayModel {
   glottisPort: number;
 }
 
-export function airwayModel(body: BodyMix, sampleRate: number): AirwayModel {
-  return call("model", { body, sampleRate });
+export function airwayModel(body: BodyMix, sampleRate: number, structure?: import("./singing.ts").StructureRatios): AirwayModel {
+  return call("model", { body, sampleRate, structure });
 }
 
 /** Free a model (its id is invalid afterwards). */

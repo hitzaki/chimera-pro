@@ -5,6 +5,7 @@
  * `initChimera()` must resolve before anything calls into the engine (main.tsx awaits it).
  */
 type Fn = (...a: number[]) => number;
+import { SINGING_VERSION } from "./singing.ts";
 export interface ChimeraExports {
   memory: WebAssembly.Memory;
   chimera_alloc: Fn;
@@ -33,6 +34,10 @@ export function initChimera(source?: BufferSource | string): Promise<void> {
     }
     if (WebAssembly.Module.imports(mod).length) throw new Error("engine: the wasm module must not have imports");
     exports = (await WebAssembly.instantiate(mod, {})).exports as unknown as ChimeraExports;
+    if (typeof exports.chimera_singing_version !== "function" || exports.chimera_singing_version() !== SINGING_VERSION) {
+      exports = null;
+      throw new Error("演唱引擎版本不匹配，请重新构建本地 WASM / Rebuild the local WASM engine.");
+    }
     module = mod;
   })();
   loading.catch(() => (loading = null)); // a failed load may be retried
