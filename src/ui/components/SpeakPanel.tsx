@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useEffect, useMemo, useState } from "react";
 import { skippedLines } from "../skipped.ts";
 import { useStore } from "../store.ts";
@@ -89,8 +90,8 @@ function ConsonantChart(props: { onPad: (c: string) => void }) {
           <tr>
             <th />
             {PLACES.map((p, i) => (
-              <th key={p} scope="col" title={p} aria-label={p}>
-                {PLACE_SHORT[i]}
+              <th key={p} scope="col" title={t(p)} aria-label={t(p)}>
+                {t(PLACE_SHORT[i])}
               </th>
             ))}
           </tr>
@@ -98,8 +99,8 @@ function ConsonantChart(props: { onPad: (c: string) => void }) {
         <tbody>
           {CHART.map(([manner, cells]) => (
             <tr key={manner}>
-              <th scope="row" title={manner} aria-label={manner}>
-                {MANNER_SHORT[manner] ?? manner}
+              <th scope="row" title={t(manner)} aria-label={t(manner)}>
+                {manner === "Lateral" ? t("Lateral approximant") : t(MANNER_SHORT[manner] ?? manner)}
               </th>
               {cells.map((pair, i) => (
                 <td key={i}>
@@ -144,15 +145,15 @@ function Lines() {
   const cursor = useSpeech((s) => s.cursor);
   const setCursor = useSpeech((s) => s.setCursor);
   return (
-    <div className="syllables say-lines" role="group" aria-label="Lines. Each note says the marked one; choose another to start there.">
+    <div className="syllables say-lines" role="group" aria-label={t("Lines. Each note says the marked one; choose another to start there.")}>
       {lines.map((l, i) => (
         <button key={i} className={`syl say-line${i === cursor ? " next" : ""}`} onClick={() => setCursor(i)} aria-current={i === cursor ? "step" : undefined} title={`Say from “${l}”`}>
           {l}
         </button>
       ))}
-      {!lines.length && <span className="dim">No words: the notes say nothing.</span>}
+      {!lines.length && <span className="dim">{t("No words: the notes say nothing.")}</span>}
       <Chip toggle={false} className="from-start" onClick={() => setCursor(0)} disabled={cursor === 0}>
-        From the start
+        {t("From the start")}
       </Chip>
     </div>
   );
@@ -237,7 +238,7 @@ export function SpeakRight() {
         {/* the plugin reads Latin script as English (other scripts by their own front ends) */}
         {!inPlugin && <LangPick value={lang} onChange={pickLang} off={ipa} dialect={dialect} onDialectChange={pickDialect} />}
         <Chip on={ipa} onClick={() => setIpa(!ipa)}>
-          Text is IPA
+          {t("Text is IPA")}
         </Chip>
       </ActionBar>
       <Screen className="s-say" label="What to say">
@@ -253,8 +254,8 @@ export function SpeakRight() {
               rows={2}
               spellCheck={!ipa}
               lang={ipa ? undefined : lang}
-              aria-label={ipa ? "IPA to speak" : "Text to speak"}
-              placeholder={ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
+              aria-label={t(ipa ? "IPA to speak" : "Text to speak")}
+              placeholder={t(ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say")}
             />
           </div>
           <div className="say-row">
@@ -274,15 +275,15 @@ export function SpeakRight() {
           {inPlugin && <Lines />}
         </div>
       </Screen>
-      <Screen watch className="s-score" title="Gestural score">
+      <Screen watch className="s-score" title={t("Gestural score")}>
         <ScoreView />
       </Screen>
       <Screen
         className="s-chart"
-        title="Consonants"
+        title={t("Consonants")}
         sub="Between two vowels"
         tools={
-          <div className="vowel-pick" role="group" aria-label="Vowel around it">
+          <div className="vowel-pick" role="group" aria-label={t("Vowel around it")}>
             {["ɑ", "i", "u", "ə"].map((v) => (
               <Chip key={v} on={vowel === v} onClick={() => setVowel(v)} className="ipa-chip">
                 {v}
@@ -293,10 +294,10 @@ export function SpeakRight() {
       >
         <ConsonantChart onPad={(c) => void pad(c)} />
       </Screen>
-      <Screen watch className="s-tube" title="Tube" sub="Glottis to lips">
+      <Screen watch className="s-tube" title={t("Tube")} sub="Glottis to lips">
         <TubeView />
       </Screen>
-      <Screen watch className="s-folds" title="Vocal folds" sub="Slowed 100×">
+      <Screen watch className="s-folds" title={t("Vocal folds")} sub="Slowed 100×">
         <Stroboscope />
       </Screen>
     </div>

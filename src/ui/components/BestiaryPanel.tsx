@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { memo, useState } from "react";
 import { useStore } from "../store.ts";
 import { CREATURES, creatureById } from "../../wasm/engine.ts";
@@ -37,7 +38,7 @@ function Gallery() {
       {CREATURES.map((c) => (
         <button key={c.id} className={`specimen${c.id === creature ? " on" : ""}`} onClick={() => setCreature(c.id)} aria-pressed={c.id === creature}>
           <Thumb def={c} />
-          <span className="specimen-name">{c.name}</span>
+          <span className="specimen-name">{t(c.name)}</span>
           <span className="specimen-latin">{c.latin}</span>
         </button>
       ))}
@@ -68,7 +69,7 @@ function CallActions({ def }: { def: CreatureDef }) {
       {def.calls.map((c) => (
         <PrimaryButton key={c.id} className="act-call" label={c.name} playing={sounding === c.id} pressed={last === c.id} title={c.hint} onClick={() => press(c.id)} />
       ))}
-      <Chip on={hold} onClick={() => void toggleBreath()} title="Keep the breath on and shape the sound with the controls">
+      <Chip on={hold} onClick={() => void toggleBreath()} title={t("Keep the breath on and shape the sound with the controls")}>
         Breathe
       </Chip>
     </ActionBar>
@@ -126,25 +127,25 @@ export function BestiaryRight() {
   return (
     <div className="right right-bestiary">
       {def && <CallActions def={def} />}
-      <Screen className="s-gallery" title="Creatures">
+      <Screen className="s-gallery" title={t("Creatures")}>
         <Gallery />
       </Screen>
-      <Screen watch className="s-wf" title="Spectrogram">
+      <Screen watch className="s-wf" title={t("Spectrogram")}>
         <Spectrogram />
       </Screen>
-      <Screen className="s-cparams" title="Controls">
+      <Screen className="s-cparams" title={t("Controls")}>
         {def && <Params def={def} />}
       </Screen>
       {def?.visual.paths?.length ? (
-        <Screen watch className="s-airway" title="Click path" sub="Inside the nose">
+        <Screen watch className="s-airway" title={t("Click path")} sub="Inside the nose">
           <WhaleNose def={def} />
         </Screen>
       ) : (
-        <Screen watch className="s-airway" title="Airway" sub="Each tube unrolled">
+        <Screen watch className="s-airway" title={t("Airway")} sub="Each tube unrolled">
           {def && <CreatureTubes def={def} />}
         </Screen>
       )}
-      <Screen className="s-keys s-keys-compact" title="Keys" tools={<>{def && <KeysMode def={def} />}<MidiButton /></>}>
+      <Screen className="s-keys s-keys-compact" title={t("Keys")} tools={<>{def && <KeysMode def={def} />}<MidiButton /></>}>
         <Keys />
       </Screen>
     </div>

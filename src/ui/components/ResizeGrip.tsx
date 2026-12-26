@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useRef } from "react";
 import { grip } from "../../audio/pluginBridge.ts";
 
@@ -15,8 +16,8 @@ export function ResizeGrip() {
       className="resize-grip"
       data-layout="overlay"
       role="separator"
-      aria-label="Resize the window. Double-click for the first size."
-      title="Drag to resize. Double-click for the first size."
+      aria-label={t("Resize the window. Double-click for the first size.")}
+      title={t("Drag to resize. Double-click for the first size.")}
       onDoubleClick={() => grip("reset")}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);

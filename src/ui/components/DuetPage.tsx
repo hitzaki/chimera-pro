@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 /**
  * The duet page (`?show=<id>`): a pre-rendered song with two (or more) voices, each on its own 3D
  * head, side by side, moving exactly as the engine did when it sang. Nothing is synthesized here:
@@ -136,7 +137,7 @@ export function DuetPage(props: { id: string }) {
         </span>
         <input
           type="range"
-          aria-label="Position in the song"
+          aria-label={t("Position in the song")}
           min={0}
           max={st.duration || 1}
           step={0.1}

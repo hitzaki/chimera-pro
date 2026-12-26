@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useRef } from "react";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
@@ -102,7 +103,7 @@ export function VowelMap() {
       }}
       onPointerUp={() => (dragging.current = null)}
       onPointerCancel={() => (dragging.current = null)}
-      aria-label="Vowel map. Drag to morph between vowels."
+      aria-label={t("Vowel map. Drag to morph between vowels.")}
       role="slider"
       aria-valuetext="vowel position"
     />

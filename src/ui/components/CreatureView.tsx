@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useRef } from "react";
 import { usePhosphor } from "../usePhosphor.ts";
 import { useStore } from "../store.ts";
@@ -242,5 +243,5 @@ export function CreatureView() {
       else if (f.unit) label(ctx, f.unit.toUpperCase(), cx, cy + 32 + big, { size: LABEL_MIN, color, ls: 0.14 });
     });
   });
-  return <canvas ref={ref} className="creature-canvas" aria-label="Creature outline, sound sources and the path sound takes through the body" role="img" />;
+  return <canvas ref={ref} className="creature-canvas" aria-label={t("Creature outline, sound sources and the path sound takes through the body")} role="img" />;
 }

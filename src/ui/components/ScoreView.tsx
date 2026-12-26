@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useEffect, useRef } from "react";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
@@ -123,5 +124,5 @@ export function ScoreView() {
       label(ctx, `${Math.max(0, now).toFixed(2)} S`, x + 8, top - 4, { size: LABEL_MIN, color: mix(V.white, "#000000", 0.2), ls: 0.12 });
     }
   });
-  return <canvas ref={ref} className="score-canvas" aria-label="Gestural score of the current utterance: which articulator moves, when, and how they overlap" role="img" />;
+  return <canvas ref={ref} className="score-canvas" aria-label={t("Gestural score of the current utterance: which articulator moves, when, and how they overlap")} role="img" />;
 }

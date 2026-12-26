@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useStore } from "../store.ts";
+import { useT } from "../i18n.ts";
 
 /**
  * The top of each tab's right column: the one bright button for what the tab is for, in the same
@@ -9,6 +10,7 @@ import { useStore } from "../store.ts";
  * control.
  */
 export function ActionBar(props: { label: string; onSpace: () => void; children: ReactNode }) {
+  const t = useT();
   const err = useStore((s) => s.startError);
   const overloaded = useStore((s) => s.overloaded);
   const onSpace = useRef(props.onSpace);
@@ -26,17 +28,17 @@ export function ActionBar(props: { label: string; onSpace: () => void; children:
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <section className="screen action-bar" aria-label={props.label}>
+    <section className="screen action-bar" aria-label={t(props.label)}>
       <div className="screen-body">
         <div className="act-row">{props.children}</div>
         {err && (
           <p className="act-error" role="alert">
-            Audio could not start: {err}. Press again to retry.
+            {t("Audio could not start:")} {err}. {t("Press again to retry.")}
           </p>
         )}
         {overloaded && (
           <p className="act-error" role="status">
-            This device can't keep up, so the voice breaks up or goes silent. Plugging in, or closing other tabs, may help.
+            {t("This device can't keep up, so the voice breaks up or goes silent. Plugging in, or closing other tabs, may help.")}
           </p>
         )}
       </div>
@@ -49,12 +51,13 @@ export function ActionBar(props: { label: string; onSpace: () => void; children:
  * starts, every main button waits, and the one pressed (`pressed`, default all) says so.
  */
 export function PrimaryButton(props: { label: string; playing?: boolean; busy?: string | null; pressed?: boolean; icon?: "play" | "breath"; className?: string; title?: string; onClick: () => void }) {
+  const t = useT();
   const starting = useStore((s) => s.starting);
   const text = starting && props.pressed !== false ? "Starting…" : props.busy ? props.busy : props.playing ? "Stop" : props.label;
   return (
-    <button type="button" className={`act-primary${props.playing ? " on" : ""}${props.className ? " " + props.className : ""}`} onClick={props.onClick} disabled={starting || !!props.busy} title={props.title}>
+    <button type="button" className={`act-primary${props.playing ? " on" : ""}${props.className ? " " + props.className : ""}`} onClick={props.onClick} disabled={starting || !!props.busy} title={props.title ? t(props.title) : undefined}>
       <span className={`act-icon ${props.playing ? "stop" : (props.icon ?? "play")}`} aria-hidden="true" />
-      {text}
+      {t(text)}
     </button>
   );
 }

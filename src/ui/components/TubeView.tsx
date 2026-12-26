@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { sameBody } from "../body.ts";
@@ -90,5 +91,5 @@ export function TubeView() {
       label(ctx, name, lx, h - 9, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.16 });
     }
   });
-  return <canvas ref={ref} className="instrument-canvas" aria-label="Area function of the simulated tube, lit by sound pressure" role="img" />;
+  return <canvas ref={ref} className="instrument-canvas" aria-label={t("Area function of the simulated tube, lit by sound pressure")} role="img" />;
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 /**
  * The face screen in 3D: the head, turned with the pointer (drag to turn, wheel or pinch to zoom,
  * right-drag to pan, double-click to go back). The articulators can't be dragged here; the 2D
@@ -274,7 +275,7 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
     );
   return (
     <div ref={wrapRef} className="anatomy three">
-      <canvas ref={canvasRef} aria-label="Vocal tract in 3D. Drag to turn the head, scroll or pinch to zoom, double-click to go back to the starting view." role="img" />
+      <canvas ref={canvasRef} aria-label={t("Vocal tract in 3D. Drag to turn the head, scroll or pinch to zoom, double-click to go back to the starting view.")} role="img" />
     </div>
   );
 }

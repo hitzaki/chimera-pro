@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 import { useStore } from "../store.ts";
@@ -60,11 +61,11 @@ function Lyrics() {
         onKeyDown={(e) => e.stopPropagation()}
         rows={Math.min(4, lyrics.split("\n").length)}
         lang={lang}
-        aria-label="Lyrics to sing"
-        placeholder="Type the words to sing"
-        title="Sing sings these words to the tune, a line to each of its phrases. Each key sings the next syllable; hold a key while you press the next one to sing legato. A lone “-” between words holds a vowel over several notes; hyphens split a word your way (“ti-ger”)."
+        aria-label={t("Lyrics to sing")}
+        placeholder={t("Type the words to sing")}
+        title={t("Sing sings these words to the tune, a line to each of its phrases. Each key sings the next syllable; hold a key while you press the next one to sing legato. A lone “-” between words holds a vowel over several notes; hyphens split a word your way (“ti-ger”).")}
       />
-      <div className="syllables" role="group" aria-label="Syllables. Each note sings the marked one; choose another to start there.">
+      <div className="syllables" role="group" aria-label={t("Syllables. Each note sings the marked one; choose another to start there.")}>
         {syllables.map((s, i) => (
           <span key={i} className={`syl-wrap${s.wordEnd ? " word-end" : ""}`}>
             <button
@@ -76,15 +77,15 @@ function Lyrics() {
               {s.text}
             </button>
             {s.phraseEnd && (
-              <span className="breath-mark" aria-label="breath">
+              <span className="breath-mark" aria-label={t("breath")}>
                 ’
               </span>
             )}
           </span>
         ))}
-        {!syllables.length && <span className="dim">No words: the keys sing “ah”.</span>}
+        {!syllables.length && <span className="dim">{t("No words: the keys sing “ah”.")}</span>}
         <Chip toggle={false} className="from-start" onClick={() => setCursor(0)} disabled={cursor === 0 && !demo}>
-          From the start
+          {t("From the start")}
         </Chip>
       </div>
     </div>
@@ -246,18 +247,18 @@ function SingActions() {
         }}
       />
       {canRecord() && (
-        <Chip toggle={false} onClick={() => (recording ? stop() : sing(tune, true))} title="Sing it again and record the face into a video">
+        <Chip toggle={false} onClick={() => (recording ? stop() : sing(tune, true))} title={t("Sing it again and record the face into a video")}>
           {recording ? "Cancel" : "Record video"}
         </Chip>
       )}
       {clip && share && (
         <Chip toggle={false} tone="amber" onClick={() => void navigator.share({ files: [clip.file] }).catch(() => {})}>
-          Share
+          {t("Share")}
         </Chip>
       )}
       {clip && (
         <a className="chip" href={clip.url} download={clip.file.name}>
-          Save
+          {t("Save")}
         </a>
       )}
     </ActionBar>
@@ -275,19 +276,19 @@ export function SingRight() {
     <div className="right right-sing">
       {/* the plugin sings what the host plays: no tunes to sing or record */}
       {!inPlugin && <SingActions />}
-      <Screen watch className="s-roll" title="Pitch">
+      <Screen watch className="s-roll" title={t("Pitch")}>
         <PianoRoll />
       </Screen>
-      <Screen className="s-lyrics" title="Lyrics" tools={inPlugin ? undefined : <LyricsLang />}>
+      <Screen className="s-lyrics" title={t("Lyrics")} tools={inPlugin ? undefined : <LyricsLang />}>
         <Lyrics />
       </Screen>
-      <Screen watch className="s-spec" title="Spectrum" sub={ring ? "Ring on" : ""}>
+      <Screen watch className="s-spec" title={t("Spectrum")} sub={ring ? "Ring on" : ""}>
         <SpectrumView ring={ring} />
       </Screen>
-      <Screen className="s-voice" title="Voice">
+      <Screen className="s-voice" title={t("Voice")}>
         <SongControls />
       </Screen>
-      <Screen className="s-keys" title="Keys" sub={next ? `Next: ${next}` : ""} tools={<MidiButton />}>
+      <Screen className="s-keys" title={t("Keys")} sub={next ? `Next: ${next}` : ""} tools={<MidiButton />}>
         <Keys />
       </Screen>
     </div>

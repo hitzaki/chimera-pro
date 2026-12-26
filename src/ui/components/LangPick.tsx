@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { type DialectPreset, type Lang } from "../../wasm/engine.ts";
 import { Menu } from "./Controls.tsx";
 import { Chip } from "./Screen.tsx";
@@ -18,9 +19,9 @@ const DIALECT_LABELS: { value: DialectPreset; label: string }[] = [
 /** The language typed words are read in: language chips for a screen's tools. `off` lights none (IPA input). */
 export function LangPick(props: { value: Lang; onChange: (l: Lang) => void; off?: boolean; dialect?: DialectPreset; onDialectChange?: (d: DialectPreset) => void }) {
   return (
-    <div className="lang-pick" role="group" aria-label="Language">
+    <div className="lang-pick" role="group" aria-label={t("Language")}>
       {LANGS.map((l) => (
-        <Chip key={l.value} on={!props.off && props.value === l.value} onClick={() => props.onChange(l.value)} title={l.name} aria-label={l.name}>
+        <Chip key={l.value} on={!props.off && props.value === l.value} onClick={() => props.onChange(l.value)} title={t(l.name)} aria-label={t(l.name)}>
           {l.label}
         </Chip>
       ))}

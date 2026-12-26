@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { currentRevision } from "../../audio/pluginBridge.ts";
 import { SLOTS } from "../colors.ts";
+import { useLocale, useT } from "../i18n.ts";
 
 export interface EncoderSpec {
   label: string;
@@ -28,7 +29,12 @@ const SPAN = (270 * Math.PI) / 180;
  * (touch-action: pan-y) and only horizontal drags edit.
  */
 export function Encoder(props: EncoderSpec & { slot: number }) {
-  const { label, value, min, max, log, step, onChange, format, slot } = props;
+  const { label, value, min, max, log, step, onChange, slot } = props;
+  const t = useT();
+  const format: EncoderSpec["format"] = (v) => {
+    const result = props.format(v);
+    return { value: t(result.value), unit: t(result.unit) };
+  };
   const id = useId();
   const color = SLOTS[slot % 4];
   const toPos = (v: number) => (log ? (Math.log(v) - Math.log(min)) / (Math.log(max) - Math.log(min)) : (v - min) / (max - min));
@@ -46,7 +52,7 @@ export function Encoder(props: EncoderSpec & { slot: number }) {
   return (
     <div className="encoder" style={{ "--slot": color } as React.CSSProperties}>
       <label className="enc-label" htmlFor={id}>
-        {label}
+        {t(label)}
       </label>
       <div
         className="enc-dial"
@@ -87,6 +93,7 @@ export function Encoder(props: EncoderSpec & { slot: number }) {
         <input
           id={id}
           className="enc-input"
+
           type="range"
           {...(step && !log
             ? { min, max, step, value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(Number(e.target.value)) }
@@ -147,21 +154,23 @@ export interface EncoderPage {
  * positions across pages (so a colour stays put); a single short page can use fewer columns.
  */
 export function EncoderPages(props: { pages: EncoderPage[]; footer?: ReactNode; label: string; columns?: number }) {
+  const t = useT();
+  const zh = useLocale() === "zh-CN";
   const cols = props.columns ?? 4;
   const [page, setPage] = useState(0);
   const p = props.pages[Math.min(page, props.pages.length - 1)];
   return (
     <div className="enc-pages">
       {props.pages.length > 1 && (
-        <div className="enc-tabs" role="group" aria-label={`${props.label} pages`}>
+        <div className="enc-tabs" role="group" aria-label={zh ? `${t(props.label)}分组` : `${props.label} pages`}>
           {props.pages.map((pg, i) => (
             <button key={pg.name} type="button" className={`enc-tab${i === page ? " on" : ""}`} aria-pressed={i === page} onClick={() => setPage(i)}>
-              {pg.name}
+              {t(pg.name)}
             </button>
           ))}
         </div>
       )}
-      <div className={`enc-row cols-${cols}`} role="group" aria-label={p.name}>
+      <div className={`enc-row cols-${cols}`} role="group" aria-label={t(p.name)}>
         {Array.from({ length: cols }, (_, i) => i).map((i) => (p.encoders[i] ? <Encoder key={`${p.name}-${p.encoders[i].label}`} {...p.encoders[i]} slot={i} /> : <div key={`empty-${i}`} className="encoder empty" aria-hidden="true" />))}
       </div>
       {props.footer && <div className="enc-footer">{props.footer}</div>}

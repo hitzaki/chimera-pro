@@ -77,7 +77,7 @@ export function mouthWords(
       const room = under ? w - 16 : ahead;
       const size = (wide > room ? (base * room) / wide : base) * (1 - 0.55 * u);
       const alpha = left === null ? 1 : 0.75 * (1 - u) ** 1.5;
-      const o = { size, color, weight: "m" as const, ls: 0.05, alpha, moving: left !== null };
+      const o = { size, color, weight: "m" as const, ls: 0.05, alpha, moving: left !== null, localize: false };
       if (left === null) newestUnder = under;
       if (under) {
         // centred by the width it is drawn at (the floor can make it wider than the size asked for)

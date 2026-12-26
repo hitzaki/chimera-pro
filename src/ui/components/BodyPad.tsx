@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useRef } from "react";
 import { useStore } from "../store.ts";
 import { bodyLabel, PRESETS, sameBody, type BodyMix } from "../body.ts";
@@ -60,7 +61,7 @@ export function BodyPad() {
       className="body-pad"
       role="slider"
       tabIndex={0}
-      aria-label="Body between male, female and child"
+      aria-label={t("Body between male, female and child")}
       aria-valuetext={bodyLabel(body)}
       aria-valuenow={Math.round(body.child * 100)}
       aria-valuemin={0}

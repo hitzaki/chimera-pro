@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store.ts";
 import { engine } from "../../audio/AudioEngine.ts";
@@ -91,11 +92,11 @@ function Pads() {
             }
           }}
           title={s.hint}
-          aria-label={`${s.name}: ${s.hint}. Key ${(i + 1) % 10}`}
+          aria-label={`${t(s.name)}: ${s.hint}. Key ${(i + 1) % 10}`}
         >
           <span className="pad-sym">{s.id}</span>
-          <span className="pad-name">{s.name}</span>
-          <span className="pad-air">{AIR[s.airstream]}</span>
+          <span className="pad-name">{t(s.name)}</span>
+          <span className="pad-air">{t(AIR[s.airstream])}</span>
           <span className="pad-key" aria-hidden="true">
             {(i + 1) % 10}
           </span>
@@ -110,11 +111,11 @@ function Sequencer() {
   const toggle = useStore((s) => s.toggleBeatStep);
   const now = useBeatStep();
   return (
-    <div className="seq-grid" style={{ "--steps": beat.steps.length } as React.CSSProperties} role="grid" aria-label="Beat pattern: one sound per step">
+    <div className="seq-grid" style={{ "--steps": beat.steps.length } as React.CSSProperties} role="grid" aria-label={t("Beat pattern: one sound per step")}>
       {BEAT_SOUNDS.map((s) => (
         <div className="seq-row" role="row" key={s.id}>
           <span className="seq-label" role="rowheader">
-            <b>{s.id}</b> {s.name}
+            <b>{s.id}</b> {t(s.name)}
           </span>
           {beat.steps.map((st, i) => {
             const on = st?.id === s.id;
@@ -159,11 +160,11 @@ function BeatActions() {
         onChange={(name) => loadPreset(name)}
       />
       {/* an effect on the sound, not the microphone: "Close mic" read as "shut the mic" */}
-      <Chip on={mic} onClick={() => setMic(!mic)} title="Close-mic effect: the bass, presence and squash of a mic held to the lips">
+      <Chip on={mic} onClick={() => setMic(!mic)} title={t("Close-mic effect: the bass, presence and squash of a mic held to the lips")}>
         Mic FX
       </Chip>
       {inPlugin && (
-        <Chip on={follow} onClick={() => setFollow(!follow)} title="Run the pattern with the host's transport, at its tempo">
+        <Chip on={follow} onClick={() => setFollow(!follow)} title={t("Run the pattern with the host's transport, at its tempo")}>
           Follow
         </Chip>
       )}
@@ -202,11 +203,11 @@ function BeatText() {
   }, [steps]);
   return (
     <label className="sbn">
-      <span className="dim">Beat as text</span>
+      <span className="dim">{t("Beat as text")}</span>
       <input
         value={text}
         title={`B kick, t hat, Pf snare, K rimshot, ^K inward, ! click, m hum (m:43 sets its note), . rest. Up to ${MAX_BEAT_STEPS} steps.`}
-        placeholder="B . t . | Pf . t ."
+        placeholder={t("B . t . | Pf . t .")}
         spellCheck={false}
         onFocus={() => (editing.current = true)}
         onBlur={() => {
@@ -228,20 +229,20 @@ export function BeatboxRight() {
   return (
     <div className="right right-beatbox">
       <BeatActions />
-      <Screen className="s-seq" title="Step sequencer" tools={<BeatText />}>
+      <Screen className="s-seq" title={t("Step sequencer")} tools={<BeatText />}>
         <Sequencer />
       </Screen>
-      <Screen watch className="s-wf" title="Spectrogram">
+      <Screen watch className="s-wf" title={t("Spectrogram")}>
         <Spectrogram />
       </Screen>
-      <Screen className="s-pads" title="Pads">
+      <Screen className="s-pads" title={t("Pads")}>
         <Pads />
       </Screen>
-      <Screen className="s-transport" title="Tempo">
+      <Screen className="s-transport" title={t("Tempo")}>
         <Transport />
       </Screen>
       {/* the keys hum a bass note under the beat */}
-      <Screen className="s-keys s-keys-compact" title="Bass" tools={<MidiButton />}>
+      <Screen className="s-keys s-keys-compact" title={t("Bass")} tools={<MidiButton />}>
         <Keys />
       </Screen>
     </div>
@@ -259,8 +260,8 @@ export function BeatOverlay() {
   return (
     <div className="beat-overlay" data-layout="overlay" aria-hidden="true" key={now}>
       <span className="beat-sym">{cell.id}</span>
-      <span className="beat-name">{s?.name}</span>
-      {s && <span className="beat-air">{AIR[s.airstream]}</span>}
+      <span className="beat-name">{s ? t(s.name) : ""}</span>
+      {s && <span className="beat-air">{t(AIR[s.airstream])}</span>}
       <span className="beat-step">
         Step {String(now + 1).padStart(2, "0")} / {steps.length}
       </span>

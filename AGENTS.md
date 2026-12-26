@@ -5,6 +5,9 @@ and the CLI) under a React UI. See the README.
 
 ## Working here
 
+- Commit subjects in this fork use `feat: 中文描述`. Keep independent changes small; commit
+  interface localisation separately from UI presentation and interaction improvements.
+
 - Do what was asked, the simplest way. Side work nobody asked for (experiments, tooling, paid
   runs) is a proposal with its cost. If the work grows well past the estimate, stop and say so.
 - Weigh every feature against README → Vision & scope; anything outside it is a proposal with

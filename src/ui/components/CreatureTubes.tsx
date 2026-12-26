@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { usePhosphor } from "../usePhosphor.ts";
 import { useStore } from "../store.ts";
 import type { CreatureDef } from "../../wasm/types.ts";
@@ -40,7 +41,7 @@ export function CreatureTubes({ def }: { def: CreatureDef }) {
       beamPts(ctx, botL, V.blue, 1.1);
     });
   });
-  return <canvas ref={ref} className="instrument-canvas" aria-label="Airway tubes unrolled, lit by sound pressure" role="img" />;
+  return <canvas ref={ref} className="instrument-canvas" aria-label={t("Airway tubes unrolled, lit by sound pressure")} role="img" />;
 }
 
 /** The whale has no airway tubes. Unfold the two legs of the click, nose tip to the right. */
@@ -72,5 +73,5 @@ export function WhaleNose({ def }: { def: CreatureDef }) {
     label(ctx, "SPERMACETI", cx, top - 7, { color: TEXT.secondary, align: "center" });
     label(ctx, "JUNK", cx, bottom - 7, { color: TEXT.secondary, align: "center" });
   });
-  return <canvas ref={ref} className="instrument-canvas" aria-label="A click travels back through the spermaceti organ, reflects at the frontal air sac, then travels forward through the junk. The distal sac reflects part of it again." role="img" />;
+  return <canvas ref={ref} className="instrument-canvas" aria-label={t("A click travels back through the spermaceti organ, reflects at the frontal air sac, then travels forward through the junk. The distal sac reflects part of it again.")} role="img" />;
 }

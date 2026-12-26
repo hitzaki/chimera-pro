@@ -6,11 +6,12 @@
  * Beams are drawn additively ("lighter"), so where lines cross they get brighter, like a beam.
  */
 import { TEXT, V, core } from "../colors.ts";
+import { t } from "../i18n.ts";
 
 export type Pt = [number, number];
 
 /** Hershey Simplex first; anything it lacks (IPA, ², ×) falls back to Archivo, which covers IPA. */
-export const HERSHEY = '"Hershey", "Archivo", system-ui, sans-serif';
+export const HERSHEY = '"Hershey", "Archivo", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
 /**
  * Canvas font. Hershey Light is a hairline at label sizes, so it is used only for display sizes
  * (20 px and up); smaller text is always Medium.
@@ -117,6 +118,8 @@ export function handle(ctx: CanvasRenderingContext2D, x: number, y: number, colo
 }
 
 export interface LabelOpts {
+  /** User-entered words and lyrics must be drawn verbatim. */
+  localize?: boolean;
   size?: number;
   color?: string;
   align?: CanvasTextAlign;
@@ -139,10 +142,11 @@ export interface LabelOpts {
  * alpha is for text fading in or out.
  */
 export function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, o: LabelOpts = {}): void {
+  if (o.localize !== false && !o.moving) text = t(text);
   const size = labelSize(o);
   ctx.save();
   ctx.font = hfont(size, o.weight);
-  if (hasLetterSpacing) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${labelTracking(o, size).toFixed(2)}px`;
+  if (hasLetterSpacing) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${(/[\u3400-\u9fff]/.test(text) ? 0.3 : labelTracking(o, size)).toFixed(2)}px`;
   ctx.textAlign = o.align ?? "left";
   ctx.textBaseline = o.baseline ?? "alphabetic";
   ctx.globalAlpha = o.alpha ?? 1;
@@ -162,10 +166,11 @@ export function label(ctx: CanvasRenderingContext2D, text: string, x: number, y:
 
 /** Width of a label as label() would draw it (same font and letter spacing). */
 export function labelWidth(ctx: CanvasRenderingContext2D, text: string, o: LabelOpts = {}): number {
+  if (o.localize !== false && !o.moving) text = t(text);
   const size = labelSize(o);
   ctx.save();
   ctx.font = hfont(size, o.weight);
-  if (hasLetterSpacing) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${labelTracking(o, size).toFixed(2)}px`;
+  if (hasLetterSpacing) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${(/[\u3400-\u9fff]/.test(text) ? 0.3 : labelTracking(o, size)).toFixed(2)}px`;
   const wd = ctx.measureText(text).width;
   ctx.restore();
   return wd;
@@ -173,7 +178,17 @@ export function labelWidth(ctx: CanvasRenderingContext2D, text: string, o: Label
 
 /** Words of a label broken into lines no wider than maxW. */
 export function wrapLabel(ctx: CanvasRenderingContext2D, text: string, maxW: number, o: LabelOpts = {}): string[] {
+  if (o.localize !== false && !o.moving) text = t(text);
   const lines: string[] = [];
+  if (/[\u3400-\u9fff]/.test(text)) {
+    let line = "";
+    for (const character of text) {
+      if (line && labelWidth(ctx, line + character, o) > maxW) { lines.push(line); line = ""; }
+      line += character;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
   for (const word of text.split(/\s+/)) {
     const last = lines[lines.length - 1];
     if (last !== undefined && labelWidth(ctx, `${last} ${word}`, o) <= maxW) lines[lines.length - 1] = `${last} ${word}`;

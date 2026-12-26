@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useRef } from "react";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
@@ -85,5 +86,5 @@ export function Spectrogram() {
     label(ctx, `${(SLICES * EVERY).toFixed(0)} S AGO`, right + 4, base - depthY + 3, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.14 });
     if (!started) label(ctx, "START AUDIO TO SEE THE SOUND", left, 24, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.16 });
   });
-  return <canvas ref={ref} className="instrument-canvas" aria-label="Waterfall spectrogram of the last two seconds of output" role="img" />;
+  return <canvas ref={ref} className="instrument-canvas" aria-label={t("Waterfall spectrogram of the last two seconds of output")} role="img" />;
 }

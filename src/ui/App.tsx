@@ -22,6 +22,7 @@ import type { BodyName } from "../worklet/protocol.ts";
 import { BodyPad } from "./components/BodyPad.tsx";
 import { ResizeGrip } from "./components/ResizeGrip.tsx";
 import { presetOf, PRESETS } from "./body.ts";
+import { setLocale, useLocale, useT } from "./i18n.ts";
 
 // three.js only loads when the 3D view is first shown
 const AnatomyView3D = lazy(() => import("./components/AnatomyView3D.tsx").then((m) => ({ default: m.AnatomyView3D })));
@@ -35,6 +36,8 @@ function showId(): string | null {
 }
 
 function TopBar() {
+  const t = useT();
+  const locale = useLocale();
   const started = useStore((s) => s.started);
   const volume = useStore((s) => s.volume);
   const setVolume = useStore((s) => s.setVolume);
@@ -54,7 +57,7 @@ function TopBar() {
     <header className="topbar">
       <div className="brand">
         <span className="wordmark">Chimera</span>
-        <span className="tagline">A voice grown from a simulated airway</span>
+        <span className="tagline">{t("A voice grown from a simulated airway")}</span>
       </div>
       <Segmented<Mode>
         label="Mode"
@@ -78,20 +81,23 @@ function TopBar() {
         }
       />
       <div className="topbar-right">
+        <button className="language-switch" type="button" aria-label={t("Interface language")} title={locale === "zh-CN" ? "Switch interface to English" : "切换为中文界面"} onClick={() => setLocale(locale === "zh-CN" ? "en" : "zh-CN")}>
+          <span className={locale === "zh-CN" ? "active" : ""}>中文</span><span aria-hidden="true"> / </span><span className={locale === "en" ? "active" : ""}>EN</span>
+        </button>
         <label className="volume">
-          <span>Volume</span>
+          <span>{t("Volume")}</span>
           <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} style={{ "--pos": `${volume * 100}%` } as React.CSSProperties} />
         </label>
         {stopped ? (
           <span className="load error">{stopped}</span>
         ) : started ? (
           <span className="load" title={"Share of the audio thread's time budget used by the simulation" + (light ? ". This device couldn't keep up at 48 kHz, so the voice runs at 32 kHz: lighter, a little duller. Reload to try 48 kHz again." : "")}>
-            Engine load {Math.round(load * 100)} %{light && " · 32 kHz"}
+            {t("Engine load")} {Math.round(load * 100)} %{light && " · 32 kHz"}
           </span>
         ) : null}
         {!inPlugin && (
           <a className="plugin-link" href="/plugin/" title="CHIMERA as a CLAP, VST3 and AU plugin for your DAW">
-            Plugin
+            {t("Plugin")}
           </a>
         )}
         {!inPlugin && (
@@ -205,6 +211,8 @@ function PlayRight() {
 }
 
 export function App() {
+  const locale = useLocale();
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   const show = showId();
   if (show)
     return (

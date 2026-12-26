@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useRef } from "react";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
@@ -98,7 +99,7 @@ export function PianoRoll() {
       if (n.text && n.text !== "~") {
         const text = n.text.toUpperCase();
         // coming syllables are dimmed by colour, not alpha (a faded single stroke is hard to read)
-        const o = { size: LABEL_MIN, color: live ? V.white : future ? TEXT.quiet : TEXT.secondary, ls: 0.12 };
+        const o = { size: LABEL_MIN, color: live ? V.white : future ? TEXT.quiet : TEXT.secondary, ls: 0.12, localize: false };
         // a tune's coming syllables scroll in from the right edge, cut by it until they're in
         label(ctx, text, x0 + 1, yc - barH / 2 - 4, { ...o, moving: x0 + 1 + labelWidth(ctx, text, o) > w });
       }
@@ -123,5 +124,5 @@ export function PianoRoll() {
     const xn = left + (w - left) * NOW_AT;
     seg(ctx, xn, top, xn, h, V.white, 1, { dash: [3, 4], alpha: 0.6 });
   });
-  return <canvas ref={ref} className="instrument-canvas roll-canvas" aria-label="Piano roll: the notes played, their syllables, and the pitch actually sung" />;
+  return <canvas ref={ref} className="instrument-canvas roll-canvas" aria-label={t("Piano roll: the notes played, their syllables, and the pitch actually sung")} />;
 }

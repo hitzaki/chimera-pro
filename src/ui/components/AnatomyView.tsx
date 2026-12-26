@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { recording } from "../../song/record.ts";
 import { AnatomyRenderer, type FaceView, type HandleId, type Slot } from "../render/anatomy.ts";
@@ -250,7 +251,7 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
         onPointerUp={onUp}
         onPointerCancel={onUp}
         onDoubleClick={onDouble}
-        aria-label={interactive ? "Vocal tract cross-section. Drag the tongue, tongue tip, jaw, lips, soft palate or larynx handles." : "Vocal tract cross-section."}
+        aria-label={t(interactive ? "Vocal tract cross-section. Drag the tongue, tongue tip, jaw, lips, soft palate or larynx handles." : "Vocal tract cross-section.")}
         role="img"
       />
     </div>
