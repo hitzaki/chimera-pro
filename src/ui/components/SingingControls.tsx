@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { engine } from "../../audio/AudioEngine.ts";
 import { ARTIC_KEYS, ARTIC_SPECS, DEFAULT_SOURCE, type VoiceSource } from "../../wasm/engine.ts";
-import { emptySinging, normalStructure, SINGING_SOURCE, type StructureRatios } from "../../wasm/singing.ts";
+import { emptySinging, normalStructure, defaultRegister, SINGING_SOURCE, type RegisterTelemetry, type StructureRatios } from "../../wasm/singing.ts";
 import { useSingingControls } from "../singingControls.ts";
 import { useStore } from "../store.ts";
 import { useSing, stopSinging } from "../singing.ts";
@@ -34,6 +34,7 @@ function useSingingSession() {
     const apply = () => {
       const state = useSingingControls.getState();
       engine.setSinging({ ...state.controls, enabled: true });
+      engine.setRegister(state.register);
       engine.setSource({ ...base, ...state.macros });
       const body = useStore.getState().body;
       if (body !== currentBody || engine.sampleRate !== currentRate || engine.ctx !== currentContext) {
@@ -56,6 +57,7 @@ function useSingingSession() {
     return () => {
       unsubscribe(); ready(); started();
       engine.setSinging(emptySinging());
+      engine.setRegister(defaultRegister());
       if (shapeKey !== "1,1,1,1") engine.setSingingStructure(normalStructure());
       engine.setSource(base);
     };
@@ -74,12 +76,20 @@ export function SingingControlsPanel() {
   const key = useSing((state) => state.key);
   const [draft, setDraft] = useState<StructureRatios>(s.structure);
   const [effective, setEffective] = useState<number[] | null>(null);
+  const [registerState,setRegisterState]=useState<RegisterTelemetry | null>(null);
+  const [tail,setTail]=useState(false);
   useEffect(() => {
-    const id = setInterval(() => setEffective(engine.latest?.singing?.source ?? null), 250);
+    const id = setInterval(() => {
+      setEffective(engine.latest?.singing?.source ?? null);
+      setRegisterState(engine.latest?.register??null);
+      setTail((engine.latest?.t?.gate??0)>0.01);
+    }, 150);
     return () => clearInterval(id);
   }, []);
   const busy = !!playing || held || starting;
   const label = (cn: string, en: string) => zh ? cn : en;
+  const physical=s.register.physical;
+  const editRegister=(patch:Partial<typeof s.register>)=>s.edit({register:{...s.register,...patch}});
   const number = (unit = "", digits = 2) => (v: number) => ({ value: v.toFixed(digits), unit });
   const macro = (key: keyof VoiceSource, cn: string, en: string, min: number, max: number, unit = "") => ({
     label: label(cn, en), value: Number(s.macros[key] ?? DEFAULT_SOURCE[key]), min, max,
@@ -104,9 +114,39 @@ export function SingingControlsPanel() {
       { label: label("移调", "Transpose"), value: key, min: -12, max: 12, step: 1, onChange: (value) => useSing.getState().setKey(Math.round(value)), format: number("semitones", 0) },
     ] },
   ];
+  if(physical){
+    pages[0].encoders=[pages[0].encoders[0],pages[0].encoders[2]];
+    pages.splice(1,1);
+  }
   return <div className="singing-controls">
+    <details className="singing-section" open><summary>{label("声带模型与声区", "Vocal-fold model and registration")}</summary>
+      <label className="register-model-label">{label("发声模型", "Source model")} <select aria-label={label("发声模型", "Source model")} disabled={busy||tail} value={physical?"physical":"parametric"} onChange={(event)=>editRegister({physical:event.target.value==="physical"})}>
+        <option value="parametric">{label("原参数化模型", "Original parametric source")}</option>
+        <option value="physical">{label("实验四质量声带", "Experimental four-mass folds")}</option>
+      </select></label>
+      {physical&&<>
+        <p>{label("自激声带通过气压与组织运动发声。自动音准范围 130–650 Hz；下列是唱法取向，不是经人体数据认证的 M1/M2 分类。", "Pressure drives tissue motion. Automatic pitch range: 130–650 Hz. Styles are modelling intents, not clinically validated M1/M2 classifications.")}</p>
+        <label>{label("唱法取向", "Registration intent")} <select aria-label={label("唱法取向", "Registration intent")} value={s.register.style} onChange={(event)=>editRegister({style:Number(event.target.value)})}>
+          {[["自定义组织控制","Custom tissue controls"],["胸声取向","Chest-like"],["假声取向","Falsetto-like"],["头声取向","Head-like"],["混声协调取向","Coordinated blend"]].map(([cn,en],i)=><option value={i} key={i}>{label(cn,en)}</option>)}
+        </select></label>
+        <div className="singing-parameter-grid">
+          <fieldset disabled={s.register.style!==0}><Encoder slot={0} label={label("覆盖层重量", "Cover weight")} value={s.register.weight} min={0} max={1} onChange={(weight)=>editRegister({weight})} format={number()} /></fieldset>
+          <fieldset disabled={s.register.style!==0}><Encoder slot={1} label={label("内收程度", "Adduction")} value={s.register.adduction} min={0} max={1} onChange={(adduction)=>editRegister({adduction})} format={number()} /></fieldset>
+          <Encoder slot={2} label={label("组织阻尼", "Tissue damping")} value={s.register.damping} min={0.7} max={1.3} onChange={(damping)=>editRegister({damping})} format={number("×")} />
+          <Encoder slot={3} label={label("唱法过渡时间", "Style transition")} value={s.register.transition} min={0.01} max={1} onChange={(transition)=>editRegister({transition})} format={number("s")} />
+        </div>
+        <label><input type="checkbox" checked={s.register.tension!==null} onChange={(event)=>editRegister({tension:event.target.checked?registerState?.tension??1:null})}/>{label("手动张力（关闭自动音准）", "Manual tension (disable pitch servo)")}</label>
+        {s.register.tension!==null&&<Encoder slot={0} label={label("张力倍率", "Tension ratio")} value={s.register.tension} min={0.5} max={6} onChange={(tension)=>editRegister({tension})} format={number("×")} />}
+        {registerState&&<div className="register-status" role="status">
+          {label("目标 / 实测", "Target / measured")} {registerState.target.toFixed(1)} / {registerState.measured.toFixed(1)} Hz · {label("闭合比例", "Contact fraction")} {(registerState.contact*100).toFixed(0)}% · Q {registerState.tension.toFixed(2)}
+          {registerState.outOfRange&&<p>{label("目标音高超出实验范围，物理模型已限制在 130–650 Hz。", "Requested pitch is outside the experimental range; the physical model is limited to 130–650 Hz.")}</p>}
+          {registerState.fault&&<p role="alert">{label("物理模型已保护性静音。停止后切回原模型再重新启用。", "Physical source muted after a numerical fault. Stop, switch to the original source, then re-enable.")}</p>}
+        </div>}
+      </>}
+      {(busy||tail)&&<p>{label("停止演唱并等待尾音结束后可切换模型。", "Stop and wait for the release before switching models.")}</p>}
+    </details>
     <EncoderPages label={label("演唱控制", "Singing controls")} pages={pages} />
-    <details className="singing-section"><summary>{label("高级声门参数 · 自动 / 手动", "Advanced glottis · auto / manual")}</summary>
+    {!physical&&<details className="singing-section"><summary>{label("高级声门参数 · 自动 / 手动", "Advanced glottis · auto / manual")}</summary>
       <p>{label("手动值独立于宏观旋钮。开放比例是模型基础值，实际周期还受气压与闭合影响。未勾选时沿用原有映射。", "Manual overrides are independent of macro controls. Open quotient is a base value; pressure and closure also affect the effective cycle. Unchecked values use the original mapping.")}</p>
       <div className="singing-parameter-grid">{sourceSpecs.map(([cn, en, min, max, fallback, unit], index) => {
         const key = SINGING_SOURCE[index], value = s.controls.source[key];
@@ -115,7 +155,7 @@ export function SingingControlsPanel() {
           <fieldset disabled={value == null}><Encoder slot={index} label={label(cn, en)} value={value ?? fallback} min={min} max={max} onChange={(value) => s.edit({ controls: { ...s.controls, source: { ...s.controls.source, [key]: value } } })} format={(v) => value == null ? { value: label("自动", "Auto"), unit: "" } : number(unit, 3)(v)} /></fieldset>
         </div>;
       })}</div>
-    </details>
+    </details>}
     <details className="singing-section"><summary>{label("器官偏移 · 保留歌词咬字", "Articulation offsets · preserve consonants")}</summary>
       <p>{label("偏移作用于规划后的目标位置。强辅音动作会抑制偏移；图中显示实际受约束的位置。", "Offsets modify planned targets. Strong consonant gestures suppress offsets; the diagram shows the constrained result.")}</p>
       <div className="singing-parameter-grid">{ARTIC_KEYS.map((key, i) => {
@@ -129,10 +169,10 @@ export function SingingControlsPanel() {
       <button type="button" className="chip" onClick={() => { if (!useSing.getState().playing && useStore.getState().heldNotes.length === 0) { stopSinging(); s.edit({ structure: [...draft] as StructureRatios }); } }}>{label("应用结构", "Apply anatomy")}</button></fieldset>
       {busy && <p role="status">{label("请先停止演唱并松开所有琴键。", "Stop singing and release all keys first.")}</p>}
     </details>
-    <details className="singing-section"><summary>{label("引擎实际声门参数", "Effective engine source parameters")}</summary>
+    {!physical&&<details className="singing-section"><summary>{label("引擎实际声门参数", "Effective engine source parameters")}</summary>
       {effective ? <dl className="singing-diagnostics">{sourceSpecs.map(([cn, en, , , , unit], i) => <div key={en}><dt>{label(cn, en)}</dt><dd>{effective[i].toFixed(4)} {unit}</dd></div>)}</dl> : <p>{label("按住琴键发声后显示引擎实时读数。", "Hold a key to start audio and display live engine values.")}</p>}
-    </details>
-    <button type="button" className="chip" disabled={busy} onClick={() => { s.reset(); setDraft(normalStructure()); useSing.getState().setVibrato(35); useSing.getState().setTempo(1); useSing.getState().setKey(0); }}>{label("恢复演唱控制默认值", "Reset singing controls")}</button>
-    <p className="singing-note">{label("颤音延迟与渐入在下一个音符或重新开始演唱时应用；其他声源参数实时生效。本阶段不提供真假声或混声物理模型。", "Vibrato delay and fade apply to the next note or restarted song. Other source controls update live. Physical register and mixed-voice models are not included yet.")}</p>
+    </details>}
+    <button type="button" className="chip" disabled={busy||tail} onClick={() => { s.reset(); setDraft(normalStructure()); useSing.getState().setVibrato(35); useSing.getState().setTempo(1); useSing.getState().setKey(0); }}>{label("恢复演唱控制默认值", "Reset singing controls")}</button>
+    <p className="singing-note">{label("颤音延迟与渐入在下一个音符或重新开始演唱时应用。原模型的高级声门覆盖仍保留，仅在原模型下生效。", "Vibrato delay and fade apply to the next note or restarted song. Advanced parametric overrides are retained and apply only to the original source.")}</p>
   </div>;
 }

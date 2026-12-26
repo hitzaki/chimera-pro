@@ -2965,6 +2965,9 @@ html:lang(zh-CN) .enc-label { font-size: 13px; line-height: 1.5; }
 .singing-controls > .chip { margin: 10px; }
 .singing-diagnostics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; color: var(--label); }
 .singing-diagnostics dd { margin: 3px 0; color: var(--white); }
+.register-model-label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.singing-section select { max-width: 100%; padding: 6px; background: var(--black); color: var(--white); border: 1px solid var(--line-strong); font: inherit; }
+.register-status { color: var(--label); font-size: 12px; line-height: 1.8; padding-top: 10px; }
 @media (max-width: 640px) { .singing-parameter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .screen { border-radius: 5px; background: #010609; }
 .screen-head { padding-bottom: 7px; }
