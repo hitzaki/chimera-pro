@@ -57,12 +57,13 @@ export function Encoder(props: EncoderSpec & { slot: number }) {
       <div
         className="enc-dial"
         onPointerDown={(e) => {
-          if (e.button !== 0) return;
+          if (e.button !== 0 || e.currentTarget.closest("fieldset:disabled")) return;
           (e.currentTarget as Element).setPointerCapture(e.pointerId);
           drag.current = { x: e.clientX, y: e.clientY, pos, id: e.pointerId, touch: e.pointerType === "touch", rev: currentRevision() };
           document.getElementById(id)?.focus({ preventScroll: true });
         }}
         onPointerMove={(e) => {
+          if (e.currentTarget.closest("fieldset:disabled")) { drag.current = null; return; }
           const d = drag.current;
           if (!d || d.id !== e.pointerId) return;
           if (d.rev !== currentRevision()) {
