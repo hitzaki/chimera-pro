@@ -46,6 +46,7 @@ export function compilePerformance(p:Performance,body:BodyMix,base:RegisterContr
   syllables:(text:string)=>Syllable[],planSong:(notes:SungNote[],o:{body:BodyMix;bpm:number;t0:number;vibrato:number})=>Plan,defaultVibrato=35):PerformancePlan {
   const gestures:Gesture[]=[],segments:Plan["segments"]=[],registerEvents:RegisterEvent[]=[],times:[number,number][]=[],rows:number[]=[];
   const beat=60/p.bpm;let t=0.5,end=0.5;
+  const vibratoSpans:{start:number;end:number;depth:number}[]=[];
   let phrase:SungNote[]=[],phraseStart=t;
   const flush=()=>{
     if(!phrase.length)return;
@@ -77,10 +78,18 @@ export function compilePerformance(p:Performance,body:BodyMix,base:RegisterContr
     // These are extra control gestures, never waveform edits. Respect stop consonants.
     gestures.push({t0:t,t1:t+duration-0.02,rampIn:Math.min(0.06,duration/4),rampOut:0.04,strength:4,targets:{breath:n.breath},label:"performance dynamics"});
     const vibrato=n.vibrato??defaultVibrato;
-    if(vibrato>0&&duration>0.3)gestures.push({t0:t+0.22,t1:t+duration-0.05,rampIn:Math.min(0.3,duration/3),rampOut:0.04,strength:4,targets:{vibrato},label:"vibrato"});
+    const previous=vibratoSpans.at(-1);
+    // A melisma keeps the same voiced gesture across pitch changes. Restarting
+    // its delay/fade on every note chopped sustained vibrato into separate bursts.
+    if(n.syllable==="-"&&previous&&previous.depth===vibrato&&Math.abs(previous.end-t)<1e-9)previous.end=t+duration;
+    else vibratoSpans.push({start:t,end:t+duration,depth:vibrato});
     t+=duration;
   }
   flush();
+  for(const span of vibratoSpans){
+    const duration=span.end-span.start;
+    if(span.depth>0&&duration>0.3)gestures.push({t0:span.start+0.22,t1:span.end-0.05,rampIn:Math.min(0.3,duration/3),rampOut:0.04,strength:4,targets:{vibrato:span.depth},label:"vibrato"});
+  }
   registerEvents.push({at:end+0.3,controls:{...base}});
   return {gestures,segments,end,registerEvents,times,rows};
 }

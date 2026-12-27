@@ -5,6 +5,36 @@ import {initEngine,WasmVoice} from "./harness.ts";
 await initEngine();
 const {lyricsToSyllables,planSong}=await import("../src/wasm/engine.ts");
 const body={female:0,child:0};
+
+test("melisma carries vibrato through pitch changes instead of restarting its delay",()=>{
+  const p=parsePerformance(JSON.stringify({format:"chimera-performance",version:1,name:"Sustained vowel",bpm:120,
+    notes:[57,59,60].map((midi,i)=>({midi,beats:1,syllable:i?"-":"ah",breath:1,vibrato:null,style:null}))}));
+  const plan=compilePerformance(p,body,defaultRegister(),t=>lyricsToSyllables(t,"en"),planSong,35);
+  const vibrato=plan.gestures.filter(g=>g.label==="vibrato");
+  expect(vibrato).toHaveLength(1);
+  expect(vibrato[0].t0).toBeCloseTo(0.72,8);
+  expect(vibrato[0].t1).toBeCloseTo(1.95,8);
+  expect(vibrato[0].rampIn).toBe(0.3);
+  expect(plan.times).toEqual([[0.5,1],[1,1.5],[1.5,2]]);
+  // A chain of short notes still carries a long vowel, even when no single
+  // note would be long enough to start the vibrato gesture.
+  const fast={...p,notes:p.notes.map(n=>({...n,beats:0.5}))};
+  const fastPlan=compilePerformance(fast,body,defaultRegister(),t=>lyricsToSyllables(t,"en"),planSong,35);
+  const fastVibrato=fastPlan.gestures.filter(g=>g.label==="vibrato");
+  expect(fastVibrato).toHaveLength(1);
+  expect(fastVibrato[0].t1).toBeCloseTo(1.2,8);
+});
+
+test("rests, new syllables and explicit vibrato changes interrupt a carried vibrato",()=>{
+  const row=(syllable:string,vibrato:number|null=35,midi:number|null=57)=>({midi,beats:1,syllable,breath:1,vibrato,style:null});
+  const p=parsePerformance(JSON.stringify({format:"chimera-performance",version:1,name:"Explicit phrasing",bpm:100,
+    notes:[row("ah"),row("-",0),row("-",20),row("ah",20),row("",0,null),row("ah",20)]}));
+  const plan=compilePerformance(p,body,defaultRegister(),t=>lyricsToSyllables(t,"en"),planSong,35);
+  const vibrato=plan.gestures.filter(g=>g.label==="vibrato");
+  expect(vibrato.map(g=>g.targets.vibrato)).toEqual([35,20,20,20]);
+  [0.72,1.92,2.52,3.72].forEach((at,i)=>expect(vibrato[i].t0).toBeCloseTo(at,8));
+  expect(vibrato[0].t1).toBeCloseTo(1.05,8);
+});
 test("authored performance preserves explicit rests, notes and register timing",()=>{
   const p=parsePerformance(JSON.stringify(PRACTICE));
   const plan=compilePerformance(p,body,{...defaultRegister(),physical:true},t=>lyricsToSyllables(t,"en"),planSong);
