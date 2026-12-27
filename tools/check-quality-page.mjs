@@ -7,9 +7,14 @@ assert(output&&executablePath,"Set workspace output and existing Chrome executab
 const context=await chromium.launchPersistentContext(resolve(output,"profile"),{executablePath,headless:true,viewport:{width:1280,height:900},
  args:["--autoplay-policy=no-user-gesture-required","--disable-crash-reporter","--disable-breakpad"]});
 const errors=[];
+const pair=process.env.CHIMERA_QUALITY_PAIR==='bd',players=pair?14:28;
 try{
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(url,{waitUntil:'networkidle'});
- assert.equal(await page.locator('main section').count(),7);assert.equal(await page.locator('audio').count(),28);
+ assert.equal(await page.locator('main section').count(),7);assert.equal(await page.locator('audio').count(),players);
+ if(pair)for(const section of await page.locator('main section').all()){
+  assert.deepEqual(await section.locator('h3').evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent)),['声音 B','声音 D']);
+  assert.deepEqual(await section.locator('audio').evaluateAll(nodes=>nodes.map(n=>n.dataset.key.split(':')[1])),['default','reference-parametric']);
+ }
  assert.equal(await page.locator('.model:visible').count(),0);
  await page.locator('audio').nth(0).evaluate(el=>el.play());await page.waitForFunction(()=>document.querySelector('audio').currentTime>.1);
  await page.locator('audio').nth(1).evaluate(el=>el.play());await page.waitForFunction(()=>document.querySelector('audio').paused);
@@ -18,7 +23,7 @@ try{
  assert.equal(range.status(),206);assert.equal((await range.body()).toString('ascii',0,4),'RIFF');
  const outside=await page.request.get(new URL('/..%5coutside.wav',url).href);assert.equal(outside.status(),403);
  await page.getByLabel('按文件 RMS 对齐音量',{exact:true}).uncheck();assert(!(await page.locator('audio').first().getAttribute('src')).endsWith('-level.wav'));
- await page.getByRole('button',{name:'显示声音配置',exact:true}).click();assert.equal(await page.locator('.model:visible').count(),28);
+ await page.getByRole('button',{name:'显示声音配置',exact:true}).click();assert.equal(await page.locator('.model:visible').count(),players);
  await page.locator('select').first().selectOption('5');await page.locator('.notes').first().fill('测试记录，不是听感评价');
  await page.getByRole('button',{name:'生成听评记录',exact:true}).click();
  const review=JSON.parse(await page.getByRole('textbox',{name:'听评记录 JSON',exact:true}).inputValue());
@@ -27,6 +32,7 @@ try{
   await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:resolve(output,`quality-${width}.png`),fullPage:true});
  }
- assert.deepEqual(errors,[]);const result={audioPlayers:28,groups:7,errors,checks:['Anonymous configuration labels, actual audio playback, single-player focus and raw/RMS level toggle work.','HTTP byte ranges serve WAV headers; traversal outside the artifact directory is rejected.','Review JSON retains entered ratings/notes without claiming an actual listening verdict.','Phone/tablet/desktop layouts do not scroll horizontally.']};
+ if(pair){assert.equal(review.votes.length,14);assert(review.votes.every(v=>['default','reference-parametric'].includes(v.profile)));}
+ assert.deepEqual(errors,[]);const result={audioPlayers:players,groups:7,pair,errors,checks:['Requested comparison profiles and labels, actual audio playback, single-player focus and raw/RMS level toggle work.','HTTP byte ranges serve WAV headers; traversal outside the artifact directory is rejected.','Review JSON retains entered ratings/notes without claiming an actual listening verdict.','Phone/tablet/desktop layouts do not scroll horizontally.']};
  await writeFile(resolve(output,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
 }finally{await context.close();}

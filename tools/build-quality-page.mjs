@@ -2,6 +2,8 @@ import {readFile,writeFile} from "node:fs/promises";
 import {resolve} from "node:path";
 const root=process.argv[2];if(!root)throw new Error("Provide a workspace quality-bench directory");
 const data=JSON.parse(await readFile(resolve(root,"manifest.json"),"utf8"));
+if(process.argv.includes('--bd'))data.displayProfiles=['default','reference-parametric'];
+for(const row of data.rows)if(row.id==='stop-end'&&row.text==='cat：词尾塞音释放必须保留')row.text='cat：比较词尾 t 的闭塞与轻释放';
 const payload=JSON.stringify(data).replace(/</g,"\\u003c");
 await writeFile(resolve(root,"quality.html"),`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CHIMERA 歌唱质量对照</title><style>
@@ -20,18 +22,20 @@ function file(row){const name=document.getElementById('level').checked&&row.prev
 for(const id of new Set(data.rows.map(r=>r.id))){
  const group=data.rows.filter(r=>r.id===id),section=el('section'),heading=el('h2',cases[id]||id);section.append(heading,el('p',group[0].text));
  const grid=el('div');grid.className='grid';section.append(grid);main.append(section);
- // Fixed non-identity ordering; labels can be revealed after listening.
- const order=[2,0,3,1].filter(i=>i<group.length);
- order.forEach((index,i)=>{
-  const row=group[index],key=id+':'+row.profile,card=el('article'),title=el('h3','声音 '+String.fromCharCode(65+i));card.className='voice';
+ // Keep the user's B/D labels stable when omitting the physical-source pair.
+ const choices=data.displayProfiles?data.displayProfiles.map((profile,i)=>({row:group.find(r=>r.profile===profile),letter:['B','D'][i]})):
+   [2,0,3,1].filter(i=>i<group.length).map((index,i)=>({row:group[index],letter:String.fromCharCode(65+i)}));
+ choices.forEach(({row,letter})=>{
+  if(!row)throw Error('Missing comparison profile');
+  const key=id+':'+row.profile,card=el('article'),title=el('h3','声音 '+letter);card.className='voice';
   const model=el('span',names[row.profile]||row.profile);model.className='model hidden';title.append(model);
   const audio=el('audio');audio.controls=true;audio.preload='none';audio.src=file(row);audio.dataset.key=key;
   const scores=el('div');scores.className='scores';const vote={id,profile:row.profile,naturalness:null,clarity:null,pitch:null,notes:''};votes.set(key,vote);
   for(const [field,label] of [['naturalness','自然度'],['clarity','咬字'],['pitch','音准']]){
-   const wrap=el('label',label),select=el('select');select.setAttribute('aria-label',id+' 声音 '+String.fromCharCode(65+i)+' '+label);
+   const wrap=el('label',label),select=el('select');select.setAttribute('aria-label',id+' 声音 '+letter+' '+label);
    for(const v of ['',1,2,3,4,5]){const o=el('option',v===''?'未评分':String(v));o.value=v;select.append(o);}select.onchange=()=>vote[field]=select.value===''?null:Number(select.value);wrap.append(select);scores.append(wrap);
   }
-  const notes=el('textarea');notes.className='notes';notes.placeholder='可记录含糊的字、杂音、连音或音高问题';notes.setAttribute('aria-label',id+' 声音 '+String.fromCharCode(65+i)+' 备注');notes.oninput=()=>vote.notes=notes.value;
+  const notes=el('textarea');notes.className='notes';notes.placeholder='可记录含糊的字、杂音、连音或音高问题';notes.setAttribute('aria-label',id+' 声音 '+letter+' 备注');notes.oninput=()=>vote.notes=notes.value;
   card.append(title,audio,scores,notes);grid.append(card);
  });
 }
