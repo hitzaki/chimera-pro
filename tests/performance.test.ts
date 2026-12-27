@@ -6,6 +6,22 @@ await initEngine();
 const {lyricsToSyllables,planSong}=await import("../src/wasm/engine.ts");
 const body={female:0,child:0};
 
+test("exercise ah is a pure vowel without an invented final h or a dictionary dependency",()=>{
+  for(const syllable of ["ah","AH","", " ah "]){
+    const p=parsePerformance(JSON.stringify({format:"chimera-performance",version:1,name:"Pure vowel",bpm:120,
+      notes:[{midi:57,beats:3,syllable,breath:1,vibrato:0,style:null}]}));
+    let dictionaryCalls=0;
+    const plan=compilePerformance(p,body,defaultRegister(),()=>{dictionaryCalls++;throw Error("dictionary is absent");},planSong);
+    expect(dictionaryCalls).toBe(0);
+    expect(plan.segments.map(s=>s.ipa)).toEqual(["ɑ"]);
+    expect(plan.gestures.some(g=>g.label==="h")).toBe(false);
+  }
+  const p=parsePerformance(JSON.stringify({...PRACTICE,notes:[{...PRACTICE.notes[0],syllable:"off"}]}));
+  let calls=0;
+  compilePerformance(p,body,defaultRegister(),t=>{calls++;return lyricsToSyllables(t,"en");},planSong);
+  expect(calls).toBe(1);
+});
+
 test("melisma carries vibrato through pitch changes instead of restarting its delay",()=>{
   const p=parsePerformance(JSON.stringify({format:"chimera-performance",version:1,name:"Sustained vowel",bpm:120,
     notes:[57,59,60].map((midi,i)=>({midi,beats:1,syllable:i?"-":"ah",breath:1,vibrato:null,style:null}))}));

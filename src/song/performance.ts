@@ -67,7 +67,12 @@ export function compilePerformance(p:Performance,body:BodyMix,base:RegisterContr
       const previous=phrase[phrase.length-1];if(!previous)throw new Error("Melisma cannot follow a rest");
       syl={...previous.syl,text:"-",onset:[],coda:[],melisma:true};
     } else {
-      const read=syllables(n.syllable||"ah");
+      // In the performance format, ah (or an empty lyric) is the sustained
+      // exercise vowel, as in the personal-voice preview. An unloaded English
+      // dictionary's letter fallback otherwise invents a final /h/ for it.
+      const text=n.syllable.trim();
+      const read: Syllable[]=!text||text.toLowerCase()==="ah"?
+        [{text:text||"ah",onset:[],nucleus:{ipa:"ɑ",stress:1},coda:[],wordEnd:true,phraseEnd:false}]:syllables(text);
       if(read.length!==1)throw new Error(`Row ${i+1}: enter one syllable or '-'`);
       syl={...read[0],phraseEnd:false};
     }
