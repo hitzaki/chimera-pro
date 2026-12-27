@@ -48,17 +48,19 @@ for(const midi of [55,57,64])test(`actual vowel release at MIDI ${midi} lowers t
     expect(Math.sqrt(late.reduce((s,x)=>s+x*x,0)/late.length)).toBeLessThan(1e-4);
 });
 
-test("final nasal and obstruent sounds keep their gestures before fold closure",()=>{
+test("final nasals retain their gestures; obstruents retain oral articulation and release hold",()=>{
   for(const coda of ["n","m","ŋ","f","s","t","k"]){
     const before=planSong([{midi:57,beats:3,syl:{text:coda,onset:[],nucleus:{ipa:"ɑ",stress:1},coda:[{ipa:coda}],wordEnd:true,phraseEnd:false}}],
       {body:{female:0,child:0},bpm:120,t0:.5,vibrato:0});
     const after=cleanSingingRelease(before),closure=after.gestures.at(-1)!;
-    expect(after.gestures.slice(0,-1)).toEqual(before.gestures);
+    if(["n","m","ŋ"].includes(coda))expect(after.gestures.slice(0,-1)).toEqual(before.gestures);
+    else expect(after.gestures.slice(0,-1).filter(g=>g.targets.breath===undefined)).toEqual(before.gestures.filter(g=>g.targets.breath===undefined));
     expect(closure.tag).toBe(SINGING_RELEASE_TAG);
     const begin=closure.t0-closure.rampIn;
     if(["f","s","t","k"].includes(coda)){
       const aspiration=before.gestures.filter(g=>g.targets.abduction!==undefined&&g.label!=="exhale"&&g.t1>=before.segments.at(-1)!.t0);
-      for(const g of aspiration)expect(begin+1e-9).toBeGreaterThanOrEqual(g.t1+g.rampOut);
+      if(["t","k"].includes(coda))for(const g of aspiration)expect(begin+1e-9).toBeGreaterThanOrEqual(g.t1);
+      else expect(begin).toBeGreaterThanOrEqual(before.segments.at(-1)!.t1-0.015001);
     }
   }
 });
@@ -76,4 +78,19 @@ test("a new live note releases the ending hold instead of being muted",()=>{
   }
   expect(levels[1]).toBeGreaterThan(0.01);
   expect(levels[0]).toBeLessThan(levels[1]*0.2);
+});
+
+for(const coda of ["f","s","t","k","tɕ"])test(`final ${coda} keeps its audible cue and loses the post-release hiss`,()=>{
+  const before=planSong([{midi:57,beats:3,syl:{text:coda,onset:[],nucleus:{ipa:"ɑ",stress:1},coda:[{ipa:coda}],wordEnd:true,phraseEnd:false}}],
+    {body:{female:0,child:0},bpm:120,t0:.5,vibrato:0});
+  const after=cleanSingingRelease(before),end=before.segments.at(-1)!.t1;
+  const render=(p:Plan)=>{const voice=new WasmVoice();voice.schedule(p.gestures,0,true);return voice.render(Math.ceil((end+.3)*48000));};
+  const a=render(before),b=render(after),prefix=Math.floor((end-.02)*48000);
+  expect(a.subarray(0,prefix)).toEqual(b.subarray(0,prefix));
+  const highTail=(x:Float32Array)=>{
+    let low=0,sum=0,count=0;const coef=1-Math.exp(-2*Math.PI*3000/48000);
+    for(let i=0;i<x.length;i++){low+=coef*(x[i]-low);if(i>=(end+.04)*48000&&i<(end+.14)*48000){sum+=(x[i]-low)**2;count++;}}
+    return Math.sqrt(sum/count);
+  };
+  expect(highTail(b)).toBeLessThan(highTail(a)*0.5);
 });
