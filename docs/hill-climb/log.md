@@ -2908,3 +2908,19 @@ increased from 2/12 to 3/12. Other conditions mostly changed little. The runtime
 reverted rather than weakening the tests or reporting numerical accuracy as naturalness.
 Evidence and limitations: docs/aerodynamic-integral-experiment.md and workspace
 .cache/singing-quality/aero-integral. No listening-success claim; natural singing remains open.
+
+## Fork: contact damping and pressure boundary (rejected); melisma planning fix
+
+Contact-only damping, inspired by Lucero & Koenig's two-mass model, passed the nine body-cover
+tests and did not add unsettled pitch steps, but retained the extra peaks and gave mixed Mandarin
+ASR results, including regressions. It was reverted. A separate experiment applying outlet pressure
+to the tissue surface failed four body-cover guards and was also reverted; no judge was changed.
+Details and evidence paths are in docs/singing-quality-roadmap.md.
+
+A separate planning bug was kept: compilePerformance restarted vibrato delay/fade on each note
+of a melisma. Matching-depth tied notes now share one sustained envelope. Rests, new syllables,
+explicit zero and depth changes remain independent. Two regressions were added; 185 web tests,
+typechecking and build pass. Full workspace testing still fails at the pre-existing plugin GUID link.
+Seven basic exercises were rendered before/after with the same engine and both source types;
+the unchanged long-note/new-syllable/explicit-off controls are sample-identical in exported WAVs.
+This repairs vibrato continuity, not the still-unaccepted naturalness or singer-level goal.
