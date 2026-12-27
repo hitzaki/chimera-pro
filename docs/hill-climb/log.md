@@ -2963,3 +2963,19 @@ most at nasal/obstruent endings; vowel late windows have small increases at alre
 The complete window table, limits and local evidence are in docs/singing-quality-roadmap.md.
 194 web tests, typecheck and build pass. Full test still fails at the pre-existing plugin GUID link.
 No user listening success or completion of the natural-singing goal is assumed for this candidate.
+
+## Fork: final fricative/stop airflow refinement
+
+The user now finds the other endings much improved and explicitly requests refinement of off/cat.
+The prior planner waited through the entire aspiration fade and then added a 35 ms fold closure.
+This round coordinates closure with the fade: fricatives keep their sustained cue, then taper their
+last at-most 15 ms; stops/affricates retain the release hold and close over 20 ms as aspiration fades.
+Breath and per-note pressure fade with that release instead of outliving it. Oral gestures remain.
+
+Five independent f/s/t/k/tɕ audio regressions preserve the prefix through end-minus-20ms while
+lowering the subsequent high-frequency tail by at least 6 dB. On the new 5325 page, B matches the
+previous D in all seven default-source cases, and the five non-obstruent control WAVs are exactly
+unchanged for both source configurations. 199 web tests, typecheck and build pass. Plugin link
+failure remains the limitation of the full test command. Quantitative windows and local evidence
+are in docs/singing-quality-roadmap.md; neither subjective improvement nor full-song acceptance
+is inferred from those numbers. The candidate remains available for user listening.
