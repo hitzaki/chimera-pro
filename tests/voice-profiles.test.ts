@@ -37,4 +37,6 @@ test("profile library round-trips and reports unavailable or corrupt storage",()
   data.set(PROFILE_STORAGE,"broken");expect(()=>readProfiles(storage,ARTIC_SPECS)).toThrow();
   expect(()=>writeProfiles({setItem:()=>{throw new Error("quota");}},[p])).toThrow("quota");
   expect(()=>writeProfiles(storage,Array(51).fill(p))).toThrow();
+  const oversized={...p,notes:"x".repeat(50000)};
+  expect(()=>writeProfiles(storage,Array(50).fill(oversized))).toThrow("2 MB");
 });

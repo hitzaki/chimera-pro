@@ -83,5 +83,7 @@ export function readProfiles(storage:Pick<Storage,"getItem">,artic:ArticRanges):
 }
 export function writeProfiles(storage:Pick<Storage,"setItem">,profiles:VoiceProfile[]) {
   if(profiles.length>50) throw new Error("Maximum 50 voice profiles");
-  storage.setItem(PROFILE_STORAGE,JSON.stringify(profiles));
+  const json=JSON.stringify(profiles);
+  if(json.length>2_000_000)throw new Error("Voice library exceeds 2 MB");
+  storage.setItem(PROFILE_STORAGE,json);
 }
