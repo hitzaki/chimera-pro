@@ -6,8 +6,9 @@ import {createHash} from "node:crypto";
 import {initChimera} from "../src/wasm/chimera.ts";
 import {compilePerformance,parsePerformance,type PerformanceNote} from "../src/song/performance.ts";
 const [output,beforePath]=process.argv.slice(2);
-if(!output||!beforePath)throw Error("Provide a workspace output directory and a baseline performance.ts module or --release/--closure/--consonants");
-const consonantComparison=beforePath==="--consonants";
+if(!output||!beforePath)throw Error("Provide a workspace output directory and a baseline performance.ts module or --release/--closure/--consonants/--light-stop");
+const lightStopComparison=beforePath==="--light-stop";
+const consonantComparison=beforePath==="--consonants"||lightStopComparison;
 const closureComparison=beforePath==="--closure"||consonantComparison;
 const releaseComparison=beforePath==="--release"||closureComparison;
 const dir=resolve(output);await mkdir(dir,{recursive:true});
@@ -37,7 +38,7 @@ const cases=releaseComparison?[
   {id:"tied-vowel",text:"连续延音收声：保持颤音与前半段音色",bpm:120,notes:[note("ah"),note("-",59),note("-",60)]},
   {id:"nasal-end",text:"man：保留词尾鼻音，去掉额外呼气",bpm:120,notes:[note("man",57,3)]},
   {id:"fricative-end",text:"off：词尾擦音必须保留",bpm:120,notes:[note("off",57,3)]},
-  {id:"stop-end",text:"cat：词尾塞音释放必须保留",bpm:120,notes:[note("cat",57,3)]},
+  {id:"stop-end",text:"cat：比较词尾 t 的闭塞与轻释放",bpm:120,notes:[note("cat",57,3)]},
   {id:"rest-control",text:"元音、休止、元音：检查换气边界",bpm:100,notes:[note("ah"),note("",null),note("ah")]},
 ]:[
   {id:"held-control",text:"单个长音：应保持原有表现",bpm:120,notes:[note("ah",57,3)]},
@@ -75,16 +76,18 @@ for(const test of cases)for(const choice of profiles){
   console.log(file);
 }
 useSingingControls.getState().reset();
-for(const id of consonantComparison?["held-vowel","short-vowel","tied-vowel","nasal-end","rest-control"]:releaseComparison?[]:["held-control","new-syllable","explicit-off"]){
+for(const id of lightStopComparison?["held-vowel","short-vowel","tied-vowel","nasal-end","rest-control","fricative-end"]:consonantComparison?["held-vowel","short-vowel","tied-vowel","nasal-end","rest-control"]:releaseComparison?[]:["held-control","new-syllable","explicit-off"]){
   for(const [a,b] of [["default","reference-parametric"],["default-physical","physical"]]){
     if(rows.find(r=>r.id===id&&r.profile===a)!.sha256!==rows.find(r=>r.id===id&&r.profile===b)!.sha256)
       throw Error(`Unchanged control audio differs: ${id} ${a}`);
   }
 }
 await writeFile(resolve(dir,"manifest.json"),JSON.stringify({format:"chimera-singing-quality-bench",version:1,
+  displayProfiles:['default','reference-parametric'],
   wasmSha256:createHash("sha256").update(wasm).digest("hex"),baselineCompilerSha256:createHash("sha256").update(await readFile(baselinePath)).digest("hex"),
-  description:consonantComparison?"Same engine and voice; shorten post-fricative/stop airflow while keeping the consonant cue. Five non-obstruent controls are byte-identical. No listening verdict assumed.":closureComparison?"Same engine, vowel, voice and vibrato; compare previous pressure-release plans against smooth final fold closure. No listening verdict assumed.":releaseComparison?"Same engine; compare old ah fallback (includes h) against the explicit sustained exercise vowel with coordinated breath release. Other words use the loaded dictionary. No listening verdict assumed.":"Basic sustained-vowel and scale exercises; before/after melisma vibrato continuity. No naturalness verdict assumed.",
-  voiceNames:consonantComparison?{default:"默认参数化声源 · 上一版 D","reference-parametric":"默认参数化声源 · 辅音收尾优化",
+  description:lightStopComparison?"Same engine, voice and oral closure; final voiceless stops release breath pressure during closure for a lighter burst. Six other controls are byte-identical. No listening verdict assumed.":consonantComparison?"Same engine and voice; shorten post-fricative/stop airflow while keeping the consonant cue. Five non-obstruent controls are byte-identical. No listening verdict assumed.":closureComparison?"Same engine, vowel, voice and vibrato; compare previous pressure-release plans against smooth final fold closure. No listening verdict assumed.":releaseComparison?"Same engine; compare old ah fallback (includes h) against the explicit sustained exercise vowel with coordinated breath release. Other words use the loaded dictionary. No listening verdict assumed.":"Basic sustained-vowel and scale exercises; before/after melisma vibrato continuity. No naturalness verdict assumed.",
+  voiceNames:lightStopComparison?{default:"默认参数化声源 · 上一版 D","reference-parametric":"默认参数化声源 · 词尾轻释放",
+    "default-physical":"参考物理声源 · 上一版",physical:"参考物理声源 · 词尾轻释放"}:consonantComparison?{default:"默认参数化声源 · 上一版 D","reference-parametric":"默认参数化声源 · 辅音收尾优化",
     "default-physical":"参考物理声源 · 上一版",physical:"参考物理声源 · 辅音收尾优化"}:closureComparison?{default:"默认参数化声源 · 上一版 D","reference-parametric":"默认参数化声源 · 本轮声门闭合",
     "default-physical":"参考物理声源 · 上一版",physical:"参考物理声源 · 本轮声门闭合"}:releaseComparison?{default:"默认参数化声源 · 原 ah（含 h）","reference-parametric":"默认参数化声源 · 纯元音与协调收声",
     "default-physical":"参考物理声源 · 原 ah（含 h）",physical:"参考物理声源 · 纯元音与协调收声"}:{default:"默认参数化声源 · 修复前","reference-parametric":"默认参数化声源 · 延音颤音连续",
