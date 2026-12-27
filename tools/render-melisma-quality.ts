@@ -1,0 +1,67 @@
+/** Basic vowel/scale exercises for a local before/after compiler comparison. */
+import {readFile,writeFile,mkdir} from "node:fs/promises";
+import {resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+import {createHash} from "node:crypto";
+import {initChimera} from "../src/wasm/chimera.ts";
+import {compilePerformance,parsePerformance,type PerformanceNote} from "../src/song/performance.ts";
+const [output,beforePath]=process.argv.slice(2);
+if(!output||!beforePath)throw Error("Provide a workspace output directory and the baseline performance.ts module");
+const dir=resolve(output);await mkdir(dir,{recursive:true});
+const before=await import(pathToFileURL(resolve(beforePath)).href) as {compilePerformance:typeof compilePerformance};
+const wasm=await readFile(new URL("../src/wasm/chimera.wasm",import.meta.url));await initChimera(wasm);
+const {lyricsToSyllables,planSong,DEFAULT_SOURCE,ARTIC_SPECS}=await import("../src/wasm/engine.ts");
+const {baseProfile}=await import("../src/ui/voiceLibraryData.ts");
+const {validateProfile}=await import("../src/ui/voiceProfiles.ts");
+const {singingGestures,useSingingControls}=await import("../src/ui/singingControls.ts");
+const {renderPerformance}=await import("../src/song/renderPerformance.ts");
+const base=baseProfile(DEFAULT_SOURCE);
+const reference=validateProfile(JSON.parse(await readFile(new URL("../src/ui/profiles/jay-reference.json",import.meta.url),"utf8")),ARTIC_SPECS);
+const profiles=[{id:"default",data:base,compile:before.compilePerformance},
+  {id:"reference-parametric",data:base,compile:compilePerformance},
+  {id:"default-physical",data:reference,compile:before.compilePerformance},
+  {id:"physical",data:reference,compile:compilePerformance}];
+const note=(syllable:string,midi:number|null=57,beats=1,vibrato:number|null=35):PerformanceNote=>({syllable,midi,beats,vibrato,breath:1,style:null});
+const cases=[
+  {id:"held-control",text:"单个长音：应保持原有表现",bpm:120,notes:[note("ah",57,3)]},
+  {id:"tied-flat",text:"三个延音：颤音应连续",bpm:120,notes:[note("ah"),note("-"),note("-")]},
+  {id:"tied-scale",text:"基础换音：同一元音保持颤音",bpm:120,notes:[note("ah"),note("-",59),note("-",60)]},
+  {id:"fast-scale",text:"快速基础音阶：短音符组成持续元音",bpm:120,notes:[note("ah",57,0.5),...[59,60,62,64,62].map(m=>note("-",m,0.5))]},
+  {id:"explicit-off",text:"明确关闭：中间一个音符不颤音",bpm:100,notes:[note("ah"),note("-",57,1,0),note("-")]},
+  {id:"new-syllable",text:"重新发音：应保留各音节的颤音起音",bpm:100,notes:[note("ah"),note("ah"),note("ah")]},
+  {id:"rest-control",text:"休止：颤音不可跨越换气",bpm:100,notes:[note("ah"),note("-"),note("",null),note("ah")]},
+];
+const rows=[];
+for(const test of cases)for(const choice of profiles){
+  const profile=structuredClone(choice.data);
+  profile.settings.macros={...profile.settings.macros,drift:0,roughness:0,vibratoDepth:0};
+  profile.settings.controls.source={...profile.settings.controls.source,jitter:0,shimmer:0};
+  useSingingControls.getState().edit({vibratoDelay:profile.settings.vibratoDelay,vibratoFade:profile.settings.vibratoFade});
+  const p=parsePerformance(JSON.stringify({format:"chimera-performance",version:1,name:test.id,bpm:test.bpm,notes:test.notes}));
+  const plan=choice.compile(p,profile.body,profile.settings.register,t=>lyricsToSyllables(t,"en"),planSong,35);
+  plan.gestures=singingGestures(plan.gestures);
+  const wave=await renderPerformance(plan,profile),pcm=new DataView(wave);
+  let sum=0,peak=0;const count=(wave.byteLength-44)/2;
+  for(let at=44;at<wave.byteLength;at+=2){const value=pcm.getInt16(at,true)/32768;sum+=value*value;peak=Math.max(peak,Math.abs(value));}
+  const rms=Math.sqrt(sum/count),gain=Math.min(.12/Math.max(rms,1e-9),.95/Math.max(peak,1e-9));
+  const preview=wave.slice(0),pv=new DataView(preview);
+  for(let at=44;at<wave.byteLength;at+=2)pv.setInt16(at,Math.round(pcm.getInt16(at,true)*gain),true);
+  const file=`${test.id}-${choice.id}.wav`,previewFile=file.replace(".wav","-level.wav");
+  await writeFile(resolve(dir,file),new Uint8Array(wave));await writeFile(resolve(dir,previewFile),new Uint8Array(preview));
+  rows.push({id:test.id,profile:choice.id,text:test.text,file,previewFile,seconds:count/48000,rms,peak,previewGain:gain,
+    sha256:createHash("sha256").update(new Uint8Array(wave)).digest("hex"),
+    vibratoGestures:plan.gestures.filter(g=>g.label==="vibrato")});
+  console.log(file);
+}
+useSingingControls.getState().reset();
+for(const id of ["held-control","new-syllable","explicit-off"]){
+  for(const [a,b] of [["default","reference-parametric"],["default-physical","physical"]]){
+    if(rows.find(r=>r.id===id&&r.profile===a)!.sha256!==rows.find(r=>r.id===id&&r.profile===b)!.sha256)
+      throw Error(`Unchanged control audio differs: ${id} ${a}`);
+  }
+}
+await writeFile(resolve(dir,"manifest.json"),JSON.stringify({format:"chimera-singing-quality-bench",version:1,
+  wasmSha256:createHash("sha256").update(wasm).digest("hex"),baselineCompilerSha256:createHash("sha256").update(await readFile(beforePath)).digest("hex"),
+  description:"Basic sustained-vowel and scale exercises; before/after melisma vibrato continuity. No naturalness verdict assumed.",
+  voiceNames:{default:"默认参数化声源 · 修复前","reference-parametric":"默认参数化声源 · 延音颤音连续",
+    "default-physical":"参考物理声源 · 修复前",physical:"参考物理声源 · 延音颤音连续"},rows},null,2));
