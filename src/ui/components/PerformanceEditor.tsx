@@ -9,6 +9,7 @@ import { hasHan } from "../../wasm/engine.ts";
 import { useStore } from "../store.ts";
 import { playPerformance,stopSinging,useSing } from "../singing.ts";
 import { applySong,settingsForSong,useSongAdjustments } from "../songAdjustments.ts";
+import { LocalScores } from "./LocalScores.tsx";
 
 const KEPT="chimera-pro.performance.v1";
 export function PerformanceEditor({zh,locked}:{zh:boolean;locked:boolean}) {
@@ -25,6 +26,7 @@ export function PerformanceEditor({zh,locked}:{zh:boolean;locked:boolean}) {
   const validate=()=>{const p=parsePerformance(json);setInfo(`${p.name} · ${p.notes.length} · ${p.bpm} BPM`);return p;};
   const run=(f:()=>void)=>{try{f();setError("");}catch(e){setError(e instanceof Error?e.message:String(e));}};
   return <details className="singing-section"><summary>{label("演唱编排 · 音符 / 换气 / 唱法","Performance · notes / rests / registration")}</summary>
+    <LocalScores zh={zh} locked={locked||starting} onLoad={text=>{setJson(text);setInfo(label("已载入，可播放、编辑或保存编排。","Loaded. Play, edit or save the performance."));setError("");}}/>
     <p>{label("每行指定 MIDI 音高、拍数、一个音节、气息目标、颤音音分与唱法编号（0 自定、1 胸、2 假、3 头、4 混）。颤音或唱法填 null 时跟随个人习惯与本曲调整，明确数值优先。midi 为 null 表示休止，音节 - 延续元音。","Each row sets MIDI pitch, beats, syllable, breath, vibrato and style (0 custom, 1 chest, 2 falsetto, 3 head, 4 blend). Null vibrato/style inherits habits plus song adjustments; explicit values take priority. Null MIDI is a rest; '-' continues a vowel.")}</p>
     <textarea aria-label={label("演唱编排 JSON","Performance JSON")} rows={12} spellCheck={false} maxLength={200000} value={json} onChange={e=>{setJson(e.target.value);setInfo("");}}/>
     <div className="profile-actions">
