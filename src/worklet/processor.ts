@@ -11,7 +11,7 @@ import { schedulePiece, writeSteps, fromUtf8, utf8, CONTROL_KEYS } from "../wasm
 import { TELE_HEADER, TELE_LABELS, decodeTelemetry, telemetryLength } from "./telemetry.ts";
 import type { ToWorklet, FromWorklet, TelemetryMessage } from "./protocol.ts";
 import type { BodyMix, CreatureTelemetry, Gesture } from "../wasm/types.ts";
-import { SINGING_SOURCE, SINGING_VERSION, REGISTER_VERSION } from "../wasm/singing.ts";
+import { SINGING_SOURCE, SINGING_VERSION, REGISTER_VERSION, defaultRegister, type RegisterControls } from "../wasm/singing.ts";
 
 // Minimal AudioWorkletGlobalScope typings
 declare const sampleRate: number;
@@ -51,6 +51,18 @@ class ChimeraProcessor extends AudioWorkletProcessor {
   private rest: { gestures: readonly Gesture[]; i: number; off: number; vibrato: number } | null = null;
   /** A schedule message encoded a piece since the last render, so process() skips its own. */
   private sent = false;
+  private registerBase = defaultRegister();
+  private registerEvents: import("../song/performance.ts").RegisterEvent[] = [];
+  private registerIndex = 0;
+
+  private applyRegister(s:RegisterControls):void {
+    this.values().set([s.physical?1:0,s.style,s.weight,s.adduction,s.damping,s.transition,s.tension??NaN]);
+    this.x.engine_set_register(this.h);
+  }
+  private clearRegisterEvents():void {
+    if(this.registerEvents.length) this.applyRegister(this.registerBase);
+    this.registerEvents=[];this.registerIndex=0;
+  }
 
   constructor(options: { processorOptions: { module: WebAssembly.Module } }) {
     super();
@@ -114,10 +126,9 @@ class ChimeraProcessor extends AudioWorkletProcessor {
     const x = this.x, h = this.h;
     switch (m.type) {
       case "register": {
-        const s=m.controls,v=this.values();
-        v.set([s.physical?1:0,s.style,s.weight,s.adduction,s.damping,s.transition,s.tension??NaN]);
+        this.registerBase={...m.controls};
         // Busy model changes are rejected without interrupting the playing voice.
-        x.engine_set_register(h);
+        this.applyRegister(m.controls);
         break;
       }
       case "singing": {
@@ -129,6 +140,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
         break;
       }
       case "singingStructure": {
+        this.clearRegisterEvents();
         this.values().set(m.ratios);
         x.engine_set_singing_structure(h);
         this.rest = null;
@@ -136,6 +148,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
         break;
       }
       case "body":
+        this.clearRegisterEvents();
         x.engine_set_body(h, m.body.female, m.body.child);
         // the new voice starts with an empty score and its clock at zero: the rest would land late
         this.rest = null;
@@ -170,15 +183,20 @@ class ChimeraProcessor extends AudioWorkletProcessor {
         // record area's worth goes in now and the rest a piece a render quantum, none in this one,
         // so no quantum encodes more than a piece. A piece is minutes of speech: the rest is in long
         // before it plays
-        if (m.replace) this.rest = null;
+        if (m.replace) { this.rest = null; this.clearRegisterEvents(); }
         const r = { gestures: m.gestures, i: 0, off: 0, vibrato: NaN };
         const off = (r.off = schedulePiece(x, h, r, m.lead ?? 0.03, m.replace));
+        if(m.registerEvents?.length) {
+          this.registerEvents=m.registerEvents.map(e=>({at:e.at+off,controls:{...e.controls}}));
+          this.registerIndex=0;
+        }
         if (r.i < r.gestures.length) this.rest = r;
         this.sent = true;
-        if (m.segments.length) this.post({ type: "planned", id: m.id, t0: off, end: m.end + off, segments: m.segments.map((s) => ({ ...s, t0: s.t0 + off, t1: s.t1 + off })) });
+        if (m.segments.length || m.registerEvents?.length) this.post({ type: "planned", id: m.id, t0: off, end: m.end + off, segments: m.segments.map((s) => ({ ...s, t0: s.t0 + off, t1: s.t1 + off })) });
         break;
       }
       case "stopSpeech":
+        this.clearRegisterEvents();
         x.engine_stop_speech(h);
         this.rest = null;
         break;
@@ -202,6 +220,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
         x.engine_beat_hit(h);
         break;
       case "creature":
+        this.clearRegisterEvents();
         this.creature = m.id === "human" ? (x.engine_set_human(h), null) : this.engineJson<CreatureInfo>("engine_set_creature", { id: m.id, params: m.params ?? {} });
         this.postReady();
         break;
@@ -238,8 +257,20 @@ class ChimeraProcessor extends AudioWorkletProcessor {
       // a long plan's next piece, in the load the app measures (it picks the 32 kHz fallback)
       if (this.sent) this.sent = false;
       else if (this.rest) this.feed();
-      const p = this.x.engine_render(this.h, ch0.length);
-      ch0.set(new Float32Array(this.mem, p, ch0.length));
+      // Split a quantum at automation events. Their clock is the same as the gesture plan's.
+      let written=0;
+      while(written<ch0.length) {
+        const clock=this.x.engine_clock(this.h);
+        while(this.registerIndex<this.registerEvents.length && this.registerEvents[this.registerIndex].at<=clock+0.5/sampleRate) {
+          this.applyRegister(this.registerEvents[this.registerIndex++].controls);
+        }
+        const next=this.registerEvents[this.registerIndex];
+        const remaining=ch0.length-written;
+        const count=next?Math.min(remaining,Math.max(1,Math.round((next.at-clock)*sampleRate))):remaining;
+        const p=this.x.engine_render(this.h,count);
+        ch0.set(new Float32Array(this.mem,p,count),written);
+        written+=count;
+      }
     } catch (err) {
       ch0.fill(0);
       this.fail(err);
