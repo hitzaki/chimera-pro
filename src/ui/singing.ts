@@ -19,6 +19,7 @@ import type { Gesture } from "../wasm/types.ts";
 import { compilePerformance, type Performance } from "../song/performance.ts";
 import { useSingingControls } from "./singingControls.ts";
 import { songVibrato, useSongAdjustments, applySong } from "./songAdjustments.ts";
+import { fitVoiceRange } from "../song/voiceRange.ts";
 import { nearestBody, type BodyMix } from "./body.ts";
 import { isLatin, TUNES } from "../song/tunes.ts";
 import { fitSong, la } from "../song/fit.ts";
@@ -445,7 +446,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   const words = own.length ? own : lyricsToSyllables(la(tune), st.lang, st.dialect);
   const shift = tune.octave[nearestBody(body)] * 12 + st.key;
   // a demo song's own words, unedited: a syllable to each note as written (as `chimera render song`)
-  const { notes, from } =
+  let { notes, from } =
     tune.lyrics !== undefined && st.lyrics === tune.lyrics && own.length
       ? {
           notes: tune.phrases[0].map(([midi, beats], i) => ({ midi: midi + shift, beats, syl: own[i % own.length] })),
@@ -453,6 +454,11 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
         }
       : fitSong(tune, words, shift);
   if (!notes.length) return false;
+  if(!inPlugin){
+    const shift=fitVoiceRange(notes.map(n=>n.midi),useSingingControls.getState().register.physical,useSongAdjustments.getState().value.autoOctave);
+    if(shift)notes=notes.map(n=>({...n,midi:n.midi+shift}));
+    useSongAdjustments.setState({rangeShift:shift});
+  }
   const bpm = tune.bpm * st.tempo;
   const t0 = 0.35;
   const plan = planSong(notes, { body, bpm, t0, vibrato: inPlugin?st.vibrato:songVibrato(st.vibrato) });

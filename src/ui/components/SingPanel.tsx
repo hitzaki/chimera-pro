@@ -162,6 +162,7 @@ function SingActions() {
   const tune = useSing((s) => s.tune);
   const setTune = useSing((s) => s.setTune);
   const [pending, setPending] = useState(false);
+  const [error,setError]=useState("");
   const [recording, setRecording] = useState(false);
   const [clip, setClip] = useState<{ file: File; url: string } | null>(null);
   /** bumped by every start and stop: a start still waiting no longer counts */
@@ -186,6 +187,7 @@ function SingActions() {
     const n = ++request.current;
     const k = record ? ++take.current : take.current;
     drop();
+    setError("");
     setPending(true);
     let mine: Clip | null = null;
     const hooks = !record
@@ -215,7 +217,7 @@ function SingActions() {
     // a clip waits for the last sound (the song this one replaces) to die away, or it opens on its tail
     const go = record ? async () => (await ready(), await engine.quiet()) : ready;
     playTune(id, useStore.getState().body, go, hooks)
-      .catch(() => {})
+      .catch(e=>{if(request.current===n)setError(e instanceof Error?e.message:String(e));})
       .finally(() => request.current === n && setPending(false));
   };
   const stop = () => {
@@ -265,6 +267,7 @@ function SingActions() {
           {t("Save")}
         </a>
       )}
+      {error&&<p role="alert" className="song-play-error">{error}</p>}
     </ActionBar>
   );
 }

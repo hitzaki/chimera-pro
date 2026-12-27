@@ -12,7 +12,7 @@ export function SongControls({zh,locked}:{zh:boolean;locked:boolean}){
   useEffect(()=>{useSongAdjustments.getState().select(`tune:${sing.tune}`);},[sing.tune]);
   const label=(cn:string,en:string)=>zh?cn:en;
   const voice=captureVoice(),base=combineProfile(voice.tone,voice.habit),effective=applySong(base,song.value);
-  const dial=(key:Exclude<keyof typeof song.value,"vibratoOff"|"style">,cn:string,en:string,min:number,max:number,unit=""):EncoderSpec=>({
+  const dial=(key:Exclude<keyof typeof song.value,"vibratoOff"|"style"|"autoOctave">,cn:string,en:string,min:number,max:number,unit=""):EncoderSpec=>({
     label:label(cn,en),value:song.value[key],min,max,onChange:value=>song.edit({[key]:value}),
     format:v=>({value:(v>0&&key!=="pressure"?"+":"")+v.toFixed(key==="vibrato"?0:2),unit}),
   });
@@ -32,6 +32,7 @@ export function SongControls({zh,locked}:{zh:boolean;locked:boolean}){
     </p>
     <EncoderPages label={label("本歌曲参数","Song parameters")} pages={pages}/>
     <div className="song-options">
+      <label><input type="checkbox" checked={song.value.autoOctave} onChange={e=>song.edit({autoOctave:e.target.checked})}/>{label("预设曲调自动适配物理音域（整八度）","Fit preset tunes to physical range by octaves")}</label>
       <label><input type="checkbox" checked={song.value.vibratoOff} onChange={e=>song.edit({vibratoOff:e.target.checked})}/>{label("本曲关闭默认颤音","Disable default vibrato for this song")}</label>
       <label>{label("本曲默认唱法","Song registration")}<select aria-label={label("本曲默认唱法","Song registration")} value={song.value.style??"inherit"} onChange={e=>song.edit({style:e.target.value==="inherit"?null:Number(e.target.value)})}>
         <option value="inherit">{label("跟随个人习惯","Follow singing habits")}</option>
@@ -40,6 +41,7 @@ export function SongControls({zh,locked}:{zh:boolean;locked:boolean}){
       <button className="chip" disabled={!changed} onClick={song.reset}>{label("重置本曲调整","Reset song adjustments")}</button>
     </div>
     <p className="song-effective" role="status">{label("默认颤音：个人","Default vibrato: habits")} {base.vibrato.toFixed(0)} → {effective.vibrato.toFixed(0)} {label("音分；气压","cents; pressure")} {(effective.settings.macros.pressure??0).toFixed(2)} cmH₂O</p>
+    {song.rangeShift!==0&&<p className="song-effective" role="status">{label("本次曲调音域适配：整曲","Octave fitting for this playback:")} {song.rangeShift>0?"+":""}{song.rangeShift} {label("半音，保留音程关系。谱面编排仍按明确音符校验。","semitones; intervals preserved. Authored performances retain explicit score pitches.")}</p>}
     <p className="singing-note">{label("编排中明确指定的音符设置优先；起收音与编排默认值在下次播放生效。", "Explicit note settings take priority. Phrasing and performance defaults apply on the next playback.")}</p>
     {song.error&&<p role="alert">{song.error}</p>}
     <PerformanceEditor zh={zh} locked={locked}/>

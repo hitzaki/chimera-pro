@@ -6,9 +6,10 @@ export interface SongAdjustments {
   vibrato: number; vibratoOff: boolean; vibratoRate: number;
   attack: number; release: number; glide: number; onsetBreath: number;
   style: number | null;
+  autoOctave: boolean;
 }
 export const neutralSong = ():SongAdjustments=>({pressure:1,breathiness:0,brightness:0,vibrato:0,vibratoOff:false,
-  vibratoRate:0,attack:0,release:0,glide:0,onsetBreath:0,style:null});
+  vibratoRate:0,attack:0,release:0,glide:0,onsetBreath:0,style:null,autoOctave:true});
 const ranges={pressure:[.5,1.5],breathiness:[-.4,.4],brightness:[-.5,.5],vibrato:[-80,80],vibratoRate:[-2,2],
   attack:[-.1,.3],release:[-.2,.4],glide:[-.2,.3],onsetBreath:[-1,1]} as const;
 export function validateSong(input:unknown):SongAdjustments {
@@ -21,6 +22,8 @@ export function validateSong(input:unknown):SongAdjustments {
   }
   if(typeof p.vibratoOff!=="boolean")throw new Error("Invalid song vibrato switch");
   if(p.style!==null&&(typeof p.style!=="number"||!Number.isInteger(p.style)||p.style<0||p.style>4))throw new Error("Invalid song registration");
+  if(p.autoOctave!==undefined&&typeof p.autoOctave!=="boolean")throw new Error("Invalid octave fitting switch");
+  result.autoOctave=p.autoOctave===undefined?true:p.autoOctave as boolean;
   result.vibratoOff=p.vibratoOff;result.style=p.style as number|null;return result;
 }
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
@@ -49,7 +52,7 @@ export function settingsForSong(key:string):SongAdjustments {
   return Object.hasOwn(kept,key)?structuredClone(kept[key]):neutralSong();
 }
 interface State {
-  key:string;value:SongAdjustments;kept:Record<string,SongAdjustments>;error:string;initialized:boolean;readFailed:boolean;preview:boolean;
+  key:string;value:SongAdjustments;kept:Record<string,SongAdjustments>;error:string;initialized:boolean;readFailed:boolean;preview:boolean;rangeShift:number;
   select:(key:string)=>void;edit:(patch:Partial<SongAdjustments>)=>void;reset:()=>void;
 }
 export const useSongAdjustments=create<State>((set,get)=>{
@@ -58,7 +61,7 @@ export const useSongAdjustments=create<State>((set,get)=>{
     if(Object.keys(kept).length>200)throw new Error("Maximum 200 song adjustments");
     localStorage.setItem(SONG_STORAGE,JSON.stringify(kept));
   };
-  return {key:"",value:neutralSong(),kept:{},error:"",initialized:false,readFailed:false,preview:false,
+  return {key:"",value:neutralSong(),kept:{},error:"",initialized:false,readFailed:false,preview:false,rangeShift:0,
     select:key=>{
       if(!key||key.length>200)return;
       let kept=get().kept;
@@ -76,7 +79,7 @@ export const useSongAdjustments=create<State>((set,get)=>{
           set({kept,initialized:true});
         }catch(e){set({initialized:true,readFailed:true,error:String(e)});}
       }
-      set({key,value:Object.hasOwn(kept,key)?structuredClone(kept[key]):neutralSong()});
+      set({key,value:Object.hasOwn(kept,key)?structuredClone(kept[key]):neutralSong(),rangeShift:key===get().key?get().rangeShift:0});
     },
     edit:patch=>{
       try{

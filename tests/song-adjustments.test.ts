@@ -40,4 +40,7 @@ test("note inheritance uses song defaults while explicit zero vibrato and regist
   expect(plan.gestures.filter(g=>g.label==="vibrato").map(g=>g.targets.vibrato)).toEqual([15]);
   expect(()=>validateSong({...neutralSong(),vibrato:NaN})).toThrow();
   expect(()=>validateSong({...neutralSong(),unknown:2})).toThrow();
+  const legacy=neutralSong() as Partial<ReturnType<typeof neutralSong>>;delete legacy.autoOctave;
+  expect(validateSong(legacy).autoOctave).toBe(true);
+  expect(()=>validateSong({...neutralSong(),autoOctave:3})).toThrow();
 });
