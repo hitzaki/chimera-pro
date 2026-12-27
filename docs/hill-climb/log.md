@@ -2947,3 +2947,19 @@ An independent physical-source diagnostic also confirmed period doubling: motion
 220 Hz while area, flow, tissue openings and audio repeat near 110 Hz. A return-state cycle detector
 candidate did not fully stabilize flow and was reverted. Optional raw source capture was added to
 profile_probe and verified not to alter output samples; no physical runtime change is retained.
+
+## Fork: smooth final fold closure after partial user acceptance
+
+The user accepts the previous tied-vowel/rest-control D as much better but still hears leaky endings
+in other D samples. A new planning gesture closes the folds smoothly rather than leaving the static
+gap conducting breath after vibration ends. Obstruents complete their original aspiration ramps
+before closure; nasal articulation is preserved. This uses the existing closure channel, not audio gain.
+
+Closures are interrupted before the next phrase and released by new live notes, using an independent
+tag. An actual rendering regression demonstrates that forgetting this cancellation mutes the next key.
+The 5324 page B matches the previous 5323 D exactly in all seven default-source cases; D is the new
+candidate. Prefixes before closure are sample-identical. Tail frequency-band diagnostics improve
+most at nasal/obstruent endings; vowel late windows have small increases at already very low levels.
+The complete window table, limits and local evidence are in docs/singing-quality-roadmap.md.
+194 web tests, typecheck and build pass. Full test still fails at the pre-existing plugin GUID link.
+No user listening success or completion of the natural-singing goal is assumed for this candidate.
