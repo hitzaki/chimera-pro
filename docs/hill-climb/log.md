@@ -2924,3 +2924,26 @@ typechecking and build pass. Full workspace testing still fails at the pre-exist
 Seven basic exercises were rendered before/after with the same engine and both source types;
 the unchanged long-note/new-syllable/explicit-off controls are sample-identical in exported WAVs.
 This repairs vibrato continuity, not the still-unaccepted naturalness or singer-level goal.
+
+## Fork: user-approved parametric exercise baseline; added-h and release coordination
+
+The user now judges B/D on page 5321 as good, with little robotic character, but hears a leaky
+ending. Both are the default parametric source (before/after melisma repair), not the physical
+source. Feedback is saved verbatim with page mapping and manifest hash in workspace quiet-release.
+This does not certify full Mandarin songs or the physical source.
+
+The exercise's unloaded English dictionary mapped ah to ae+h, adding an actual final aspirate.
+Performance ah/empty lyrics now denote the same sustained alpha vowel as personal audition.
+Separately, final-vowel control gestures coordinate breath and dynamics release without an extra
+abducted exhalation. A naive no-exhale candidate raised the total tail level and was rejected;
+the retained version releases pressure smoothly before the ending. Consonant endings stay unchanged.
+This edits the plan, never exported audio gain. Tests preserve the held pure-vowel samples exactly
+and reduce the high-frequency tail at three pitches. 189 web tests, build, typecheck, desktop/mobile
+E2E, profile workflow and core/CLI/WASM tests pass; plugin GUID link remains broken. No golden rebless.
+The 5323 page keeps original controls and a candidate for listening. No user verdict on that candidate
+is assumed. Full natural-song acceptance remains open; details: docs/singing-quality-roadmap.md.
+
+An independent physical-source diagnostic also confirmed period doubling: motion crossings near
+220 Hz while area, flow, tissue openings and audio repeat near 110 Hz. A return-state cycle detector
+candidate did not fully stabilize flow and was reverted. Optional raw source capture was added to
+profile_probe and verified not to alter output samples; no physical runtime change is retained.
