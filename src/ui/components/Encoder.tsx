@@ -40,6 +40,9 @@ export function Encoder(props: EncoderSpec & { slot: number }) {
   const toPos = (v: number) => (log ? (Math.log(v) - Math.log(min)) / (Math.log(max) - Math.log(min)) : (v - min) / (max - min));
   const fromPos = (p: number) => {
     const u = Math.min(1, Math.max(0, p));
+    // Preserve literal endpoints: 0.3 + (0.9 - 0.3) rounds above 0.9 and fails strict profile validation.
+    if (u === 0) return min;
+    if (u === 1) return max;
     return log ? Math.exp(Math.log(min) + u * (Math.log(max) - Math.log(min))) : min + u * (max - min);
   };
   const pos = Math.min(1, Math.max(0, toPos(value)));
