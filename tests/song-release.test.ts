@@ -80,13 +80,23 @@ test("a new live note releases the ending hold instead of being muted",()=>{
   expect(levels[0]).toBeLessThan(levels[1]*0.2);
 });
 
-for(const coda of ["f","s","t","k","tɕ"])test(`final ${coda} keeps its audible cue and loses the post-release hiss`,()=>{
+for(const coda of ["f","s","p","t","k","tɕ"])test(`final ${coda} keeps its audible cue and loses the post-release hiss`,()=>{
   const before=planSong([{midi:57,beats:3,syl:{text:coda,onset:[],nucleus:{ipa:"ɑ",stress:1},coda:[{ipa:coda}],wordEnd:true,phraseEnd:false}}],
     {body:{female:0,child:0},bpm:120,t0:.5,vibrato:0});
   const after=cleanSingingRelease(before),end=before.segments.at(-1)!.t1;
   const render=(p:Plan)=>{const voice=new WasmVoice();voice.schedule(p.gestures,0,true);return voice.render(Math.ceil((end+.3)*48000));};
-  const a=render(before),b=render(after),prefix=Math.floor((end-.02)*48000);
+  const a=render(before),b=render(after);
+  const lightStop=["p","t","k"].includes(coda);
+  const prefix=Math.floor((lightStop?before.segments.at(-1)!.t0:end-.02)*48000);
   expect(a.subarray(0,prefix)).toEqual(b.subarray(0,prefix));
+  if(lightStop){
+    const window=(audio:Float32Array)=>audio.subarray(Math.floor((end-.025)*48000),Math.floor((end+.04)*48000));
+    const rms=(audio:Float32Array)=>Math.sqrt(audio.reduce((sum,x)=>sum+x*x,0)/audio.length);
+    const oldRelease=rms(window(a)),newRelease=rms(window(b));
+    expect(newRelease).toBeGreaterThan(0.001);
+    expect(newRelease).toBeGreaterThan(oldRelease*0.05);
+    expect(newRelease).toBeLessThan(oldRelease);
+  }
   const highTail=(x:Float32Array)=>{
     let low=0,sum=0,count=0;const coef=1-Math.exp(-2*Math.PI*3000/48000);
     for(let i=0;i<x.length;i++){low+=coef*(x[i]-low);if(i>=(end+.04)*48000&&i<(end+.14)*48000){sum+=(x[i]-low)**2;count++;}}

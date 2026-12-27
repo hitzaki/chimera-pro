@@ -31,10 +31,15 @@ export function cleanSingingRelease<T extends Plan>(plan:T):T {
   const begin=fricative?last.t1-Math.min(0.015,(last.t1-last.t0)*0.2):obstruent?releaseAt:
     Math.max(last.t0,last.t1-Math.min(0.04,(last.t1-last.t0)*0.25));
   const ramp=fricative?0.03:obstruent?0.02:Math.min(0.05,(last.t1-last.t0)*0.3);
+  // On final voiceless stops, let pressure start falling while the oral
+  // closure is held. Otherwise the full sung pressure is stored behind the
+  // tongue/lips and produces an unnecessarily forceful final burst.
+  const lightStop=last.kind==="stop"&&["p","t","k"].includes(last.ipa);
+  const breathEnd=lightStop?last.t0+0.35*(last.t1-last.t0):releaseAt;
   if(obstruent)for(let i=0;i<gestures.length;i++){
     const g=gestures[i];
     if(g.targets.breath!==undefined&&g.t1>=last.t0){
-      gestures[i]={...g,t1:Math.min(g.t1,releaseAt),rampOut:Math.min(g.rampOut,0.025)};
+      gestures[i]={...g,t1:Math.min(g.t1,breathEnd),rampOut:Math.min(g.rampOut,0.025)};
     }
   }
   gestures.push({t0:begin+ramp,t1:Math.max(plan.end,last.t1)+4,
