@@ -36,6 +36,12 @@ test("worklet registration follows audio time and stop cancels pending events",a
     send({type:"stopSpeech"});render(96);
     expect(telemetry().register.style).toBe(0);
     expect(telemetry().t.clock).toBeGreaterThan(clock);
+    send({type:"schedule",gestures:[],segments:[],end:0.5,id:9,replace:true,lead:0,
+      registerEvents:[{at:0.02,controls:{...base,style:3}},{at:0.15,controls:{...base,style:4}}]});
+    render(24);expect(telemetry().register.style).toBe(3);
+    send({type:"body",body:{female:1,child:0}});render(96);
+    expect(telemetry().register.physical).toBe(false);
+    expect(telemetry().register.style).toBe(0);
   } finally {
     [scope.AudioWorkletProcessor,scope.sampleRate,scope.registerProcessor]=saved;
   }
