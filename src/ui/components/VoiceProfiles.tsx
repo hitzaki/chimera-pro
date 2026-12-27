@@ -51,8 +51,8 @@ export function VoiceProfiles({zh,locked}:{zh:boolean;locked:boolean}) {
     </div>
     <label>{label("档案 JSON","Profile JSON")} <textarea aria-label={label("档案 JSON","Profile JSON")} spellCheck={false} maxLength={100000} value={json} onChange={e=>setJson(e.target.value)}/></label>
     <button className="chip" onClick={()=>run(()=>{const p=parseProfile(json,ARTIC_SPECS);persist([...profiles,p]);setSelected(profiles.length);setName(p.name);setNotes(p.notes);})}>{label("校验并导入档案","Validate and import profile")}</button>
-    <button className="chip" onClick={()=>run(()=>{const p=validateProfile(jayReference,ARTIC_SPECS);setJson(JSON.stringify(p,null,2));setName(p.name);setNotes(p.notes);})}>{label("载入周杰伦参考草案","Load Jay Chou reference draft")}</button>
-    <p>{label("参考草案的数值是待听评的工程假设，不是真人参数或已匹配音色。载入后先校验导入，再停播应用。","Reference draft values are unverified engineering hypotheses, not measured anatomy or a matched voice. Validate/import, then apply while stopped.")}</p>
+    <button className="chip" onClick={()=>run(()=>{const p=validateProfile(jayReference,ARTIC_SPECS);setJson(JSON.stringify(p,null,2));setName(p.name);setNotes(p.notes);})}>{label("载入周杰伦参考档案","Load Jay Chou reference profile")}</button>
+    <p>{label("参考档案已用本地分离人声做声学拟合与合成验证。参数是模型估计，不是真人器官实测，听感仍待评。载入后先校验导入，再停播应用。","The reference profile was acoustically fitted and checked against separated local vocals. Values are model estimates, not measured anatomy; listening similarity remains unverified. Validate/import, then apply while stopped.")}</p>
     {error&&<p role="alert">{error}</p>}
   </details>;
 }

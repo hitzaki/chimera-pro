@@ -23,13 +23,17 @@ try {
   const baseline=JSON.parse(await json.inputValue());assert.equal(baseline.version,1);
   await json.fill('{"version":99}');await page.getByRole("button",{name:"校验并导入档案",exact:true}).click();
   assert(await page.getByRole("alert").count());
-  await page.getByRole("button",{name:"载入周杰伦参考草案",exact:true}).click();
-  const draft=JSON.parse(await json.inputValue());assert(draft.notes.includes("工程假设"));
+  await page.getByRole("button",{name:"载入周杰伦参考档案",exact:true}).click();
+  const draft=JSON.parse(await json.inputValue());assert(draft.notes.includes("模型估计"));
   await page.getByRole("button",{name:"校验并导入档案",exact:true}).click();
   await page.getByRole("button",{name:"应用并记住基线",exact:true}).click();
   await page.getByLabel("待演唱的歌词",{exact:true}).fill("");
   await page.locator(".keys .key.white").first().focus();await page.keyboard.down("a");
   await page.waitForFunction(()=>window.__chimeraEngine?.latest?.register?.physical && window.__chimeraEngine.latest.t.outRms>0.001);
+  // Telemetry reports actual dimensions, not ratios: the reference uses the adult male body.
+  assert.deepEqual(draft.body,{female:0,child:0});
+  const expectedBody=draft.settings.structure.map((ratio,i)=>ratio*[1,1,2.25,4.6][i]);
+  await page.waitForFunction(expected=>window.__chimeraEngine.latest.singing.body.every((value,i)=>Math.abs(value-expected[i])<0.00001),expectedBody);
   assert(await page.getByRole("button",{name:"应用并记住基线",exact:true}).isDisabled());
   await page.keyboard.up("a");await page.waitForFunction(()=>window.__chimeraEngine.latest.t.gate<0.01);
   await page.getByRole("button",{name:"交换 A / B",exact:true}).click();
@@ -39,8 +43,8 @@ try {
   checks.push("Strict import, local save, export, experimental reference, stopped A/B and playing lock reach the real engine.");
   await page.reload({waitUntil:"networkidle"});
   await page.getByText("音色档案 · 保存 / 对比 / 导入导出",{exact:true}).click();
-  assert(await page.getByRole("combobox",{name:"本地档案",exact:true}).getByRole("option",{name:"周杰伦参考 · 待听评",exact:true}).count());
-  await page.getByRole("combobox",{name:"本地档案",exact:true}).selectOption({label:"周杰伦参考 · 待听评"});
+  assert(await page.getByRole("combobox",{name:"本地档案",exact:true}).getByRole("option",{name:draft.name,exact:true}).count());
+  await page.getByRole("combobox",{name:"本地档案",exact:true}).selectOption({label:draft.name});
   await page.getByRole("button",{name:"应用并记住基线",exact:true}).click();
   await page.getByText("演唱编排 · 音符 / 换气 / 唱法",{exact:true}).click();
   const score={format:"chimera-performance",version:1,name:"独立元音练习",bpm:180,notes:[1,2,3,4].map(style=>({midi:57,beats:2,syllable:"ah",breath:1,vibrato:0,style}))};
