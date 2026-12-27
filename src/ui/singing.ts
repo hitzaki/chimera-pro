@@ -16,6 +16,8 @@ import { planSong, planNoteOn, planNoteOff, planMelisma } from "../wasm/engine.t
 import { EXHALE_LABEL } from "../wasm/engine.ts";
 import { singingGestures } from "./singingControls.ts";
 import type { Gesture } from "../wasm/types.ts";
+import { compilePerformance, type Performance } from "../song/performance.ts";
+import { useSingingControls } from "./singingControls.ts";
 import { nearestBody, type BodyMix } from "./body.ts";
 import { isLatin, TUNES } from "../song/tunes.ts";
 import { fitSong, la } from "../song/fit.ts";
@@ -467,6 +469,25 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   demoRun = { id: planId, times, midi: notes.map((n) => n.midi), text: notes.map((n) => n.syl.text), shown, parent, from: own.length ? from : from.map(() => -1), end: plan.end, offset: null, hooks };
   useSing.setState({ syllables: own, cursor: Math.min(st.cursor, Math.max(0, own.length - 1)), playing: tune.id, at: -1 });
   return true;
+}
+
+/** User-authored notes with explicit rests and per-note dynamics, vibrato and register intent. */
+export async function playPerformance(performance:Performance,body:BodyMix,ready?:()=>Promise<void>):Promise<boolean> {
+  stopSinging();const token=demoToken;
+  await ready?.();
+  if(useSing.getState().lang==="en")await g2p.load().catch(()=>{});
+  if(performance.notes.some(n=>hasHan(n.syllable)))await zh.load().catch(()=>{});
+  if(token!==demoToken)return false;
+  const st=useSing.getState();
+  const plan=compilePerformance(performance,body,useSingingControls.getState().register,
+    text=>lyricsToSyllables(text,st.lang,st.dialect),planSong);
+  const id=engine.schedule({...plan,gestures:singingGestures(plan.gestures)});
+  const voiced=plan.rows.map(i=>performance.notes[i]);
+  const parent:number[]=[];
+  voiced.forEach((n,i)=>parent.push(n.syllable==="-"&&i>0?parent[i-1]:i));
+  demoRun={id,times:plan.times,midi:voiced.map(n=>n.midi!),text:voiced.map(n=>n.syllable),
+    shown:parent.map(i=>voiced[i].syllable||"ah"),parent,from:voiced.map(()=>-1),end:plan.end,offset:null,hooks:{}};
+  useSing.setState({playing:"performance",at:-1});return true;
 }
 
 function stopDemo(): void {

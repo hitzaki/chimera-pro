@@ -8,6 +8,7 @@ import { useSing, stopSinging } from "../singing.ts";
 import { useLocale } from "../i18n.ts";
 import { Encoder, EncoderPages, type EncoderPage } from "./Encoder.tsx";
 import { VoiceProfiles } from "./VoiceProfiles.tsx";
+import { PerformanceEditor } from "./PerformanceEditor.tsx";
 
 const sourceSpecs = [
   ["开放比例", "Open quotient", 0.25, 0.98, 0.6, ""],
@@ -122,6 +123,7 @@ export function SingingControlsPanel() {
   }
   return <div className="singing-controls">
     <VoiceProfiles zh={zh} locked={busy||tail}/>
+    <PerformanceEditor zh={zh} locked={busy||tail}/>
     <details className="singing-section" open><summary>{label("声带模型与声区", "Vocal-fold model and registration")}</summary>
       <label className="register-model-label">{label("发声模型", "Source model")} <select aria-label={label("发声模型", "Source model")} disabled={busy||tail} value={physical?"physical":"parametric"} onChange={(event)=>editRegister({physical:event.target.value==="physical"})}>
         <option value="parametric">{label("原参数化模型", "Original parametric source")}</option>
