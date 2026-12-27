@@ -1,5 +1,6 @@
 import type { Gesture, Plan, SungNote, Syllable, BodyMix } from "../wasm/types.ts";
 import type { RegisterControls } from "../wasm/singing.ts";
+import {cleanVowelRelease} from "./release.ts";
 
 export interface PerformanceNote { midi:number|null; beats:number; syllable:string; breath:number; vibrato:number|null; style:number|null; }
 export interface Performance {format:"chimera-performance";version:1;name:string;bpm:number;notes:PerformanceNote[];}
@@ -48,12 +49,14 @@ export function compilePerformance(p:Performance,body:BodyMix,base:RegisterContr
   const beat=60/p.bpm;let t=0.5,end=0.5;
   const vibratoSpans:{start:number;end:number;depth:number}[]=[];
   let phrase:SungNote[]=[],phraseStart=t;
+  let phraseDynamics:Gesture[]=[];
   const flush=()=>{
     if(!phrase.length)return;
     const plan=planSong(phrase,{body,bpm:p.bpm,t0:phraseStart,vibrato:0});
     // Replace the planner's global vibrato with the explicit per-note envelopes.
-    gestures.push(...plan.gestures.filter(g=>g.label!=="vibrato"));segments.push(...plan.segments);end=Math.max(end,plan.end);
-    phrase=[];
+    const released=cleanVowelRelease({...plan,gestures:[...phraseDynamics,...plan.gestures]});
+    gestures.push(...released.gestures.filter(g=>g.label!=="vibrato"));segments.push(...plan.segments);end=Math.max(end,plan.end);
+    phrase=[];phraseDynamics=[];
   };
   for(let i=0;i<p.notes.length;i++) {
     const n=p.notes[i],duration=n.beats*beat;
@@ -81,7 +84,7 @@ export function compilePerformance(p:Performance,body:BodyMix,base:RegisterContr
     times.push([t,t+duration]);rows.push(i);
     registerEvents.push({at:t-0.08,controls:{...base,style:n.style??base.style}});
     // These are extra control gestures, never waveform edits. Respect stop consonants.
-    gestures.push({t0:t,t1:t+duration-0.02,rampIn:Math.min(0.06,duration/4),rampOut:0.04,strength:4,targets:{breath:n.breath},label:"performance dynamics"});
+    phraseDynamics.push({t0:t,t1:t+duration-0.02,rampIn:Math.min(0.06,duration/4),rampOut:0.04,strength:4,targets:{breath:n.breath},label:"performance dynamics"});
     const vibrato=n.vibrato??defaultVibrato;
     const previous=vibratoSpans.at(-1);
     // A melisma keeps the same voiced gesture across pitch changes. Restarting

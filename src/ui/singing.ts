@@ -15,6 +15,7 @@ import { hasHan, lyricsToSyllables, type DialectPreset, type Lang, type Syllable
 import { planSong, planNoteOn, planNoteOff, planMelisma } from "../wasm/engine.ts";
 import { EXHALE_LABEL } from "../wasm/engine.ts";
 import { singingGestures } from "./singingControls.ts";
+import {cleanVowelRelease} from "../song/release.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { compilePerformance, type Performance } from "../song/performance.ts";
 import { useSingingControls } from "./singingControls.ts";
@@ -461,7 +462,8 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   }
   const bpm = tune.bpm * st.tempo;
   const t0 = 0.35;
-  const plan = planSong(notes, { body, bpm, t0, vibrato: inPlugin?st.vibrato:songVibrato(st.vibrato) });
+  const planned = planSong(notes, { body, bpm, t0, vibrato: inPlugin?st.vibrato:songVibrato(st.vibrato) });
+  const plan = inPlugin?planned:cleanVowelRelease(planned);
   hooks.onStart?.();
   const beat = 60 / bpm;
   let t = t0;
