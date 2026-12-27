@@ -9,6 +9,9 @@ import { useLocale } from "../i18n.ts";
 import { Encoder, EncoderPages, type EncoderPage } from "./Encoder.tsx";
 import { VoiceProfiles } from "./VoiceProfiles.tsx";
 import { PerformanceEditor } from "./PerformanceEditor.tsx";
+import { BodyPad } from "./BodyPad.tsx";
+import { PRESETS, presetOf } from "../body.ts";
+import { useVoiceLibrary } from "../voiceLibrary.ts";
 
 const sourceSpecs = [
   ["开放比例", "Open quotient", 0.25, 0.98, 0.6, ""],
@@ -70,6 +73,8 @@ export function SingingControlsPanel() {
   useSingingSession();
   const zh = useLocale() === "zh-CN";
   const s = useSingingControls();
+  const switching = useVoiceLibrary(v=>v.busy);
+  const body = useStore(v=>v.body);
   const playing = useSing((state) => state.playing);
   const held = useStore((state) => state.heldNotes.length > 0);
   const starting = useStore((state) => state.starting);
@@ -89,7 +94,7 @@ export function SingingControlsPanel() {
     }, 150);
     return () => clearInterval(id);
   }, []);
-  const busy = !!playing || held || starting;
+  const busy = !!playing || held || starting || switching;
   const label = (cn: string, en: string) => zh ? cn : en;
   const physical=s.register.physical;
   const editRegister=(patch:Partial<typeof s.register>)=>s.edit({register:{...s.register,...patch}});
@@ -117,31 +122,33 @@ export function SingingControlsPanel() {
       { label: label("移调", "Transpose"), value: key, min: -12, max: 12, step: 1, onChange: (value) => useSing.getState().setKey(Math.round(value)), format: number("semitones", 0) },
     ] },
   ];
-  if(physical){
-    pages[0].encoders=[pages[0].encoders[0],pages[0].encoders[2]];
-    pages.splice(1,1);
-  }
+  const tonePages:EncoderPage[]=physical?[{...pages[0],encoders:[pages[0].encoders[2]]}]:[
+    {...pages[0],encoders:pages[0].encoders.slice(1)}, {...pages[1],encoders:pages[1].encoders.slice(0,2)}];
+  const habitPages:EncoderPage[]=[{name:label("气息与音准","Breath / pitch"),encoders:[pages[0].encoders[0],pages[1].encoders[2]]},pages[2],pages[3]];
   return <div className="singing-controls">
-    <VoiceProfiles zh={zh} locked={busy||tail}/>
     <PerformanceEditor zh={zh} locked={busy||tail}/>
-    <details className="singing-section" open><summary>{label("声带模型与声区", "Vocal-fold model and registration")}</summary>
+    <EncoderPages label={label("曲调设置","Tune settings")} pages={[pages[4]]}/>
+    <details className="singing-section singing-editor"><summary>{label("编辑音色 · 身体 / 组织 / 声音质感", "Edit voice · body / tissue / tone")}</summary>
+    <p>{label("音色保存基础身体、声道、组织和声音质感；演唱习惯在下方独立编辑。", "Voices keep body, tract, tissue and tone. Singing habits are edited separately below.")}</p>
+    <VoiceProfiles zh={zh} locked={busy||tail} kind="tone"/>
+    <details className="singing-section"><summary>{label("基础体型", "Base body")}</summary>
+      <label>{label("体型", "Body")}<select aria-label={label("基础体型", "Base body")} disabled={busy||tail} value={presetOf(body)??"custom"} onChange={e=>useStore.getState().setBody(PRESETS[e.target.value as keyof typeof PRESETS])}>
+        <option value="custom" disabled>{label("混合体型","Blended body")}</option><option value="male">{label("男性","Male")}</option><option value="female">{label("女性","Female")}</option><option value="child">{label("儿童","Child")}</option>
+      </select></label><BodyPad disabled={busy||tail}/>
+    </details>
+    <details className="singing-section"><summary>{label("声带模型与组织", "Vocal-fold model and tissue")}</summary>
       <label className="register-model-label">{label("发声模型", "Source model")} <select aria-label={label("发声模型", "Source model")} disabled={busy||tail} value={physical?"physical":"parametric"} onChange={(event)=>editRegister({physical:event.target.value==="physical"})}>
         <option value="parametric">{label("原参数化模型", "Original parametric source")}</option>
         <option value="physical">{label("实验四质量声带", "Experimental four-mass folds")}</option>
       </select></label>
       {physical&&<>
         <p>{label("自激声带通过气压与组织运动发声。自动音准范围 130–650 Hz；下列是唱法取向，不是经人体数据认证的 M1/M2 分类。", "Pressure drives tissue motion. Automatic pitch range: 130–650 Hz. Styles are modelling intents, not clinically validated M1/M2 classifications.")}</p>
-        <label>{label("唱法取向", "Registration intent")} <select aria-label={label("唱法取向", "Registration intent")} value={s.register.style} onChange={(event)=>editRegister({style:Number(event.target.value)})}>
-          {[["自定义组织控制","Custom tissue controls"],["胸声取向","Chest-like"],["假声取向","Falsetto-like"],["头声取向","Head-like"],["混声协调取向","Coordinated blend"]].map(([cn,en],i)=><option value={i} key={i}>{label(cn,en)}</option>)}
-        </select></label>
+        <p>{label("覆盖层重量是现有组织模型的控制量，不是独立的真实厚度测量。重量与内收仅在习惯的唱法取向设为“自定义”时直接生效。", "Cover weight is a model control, not a direct thickness measurement. Weight and adduction apply directly only with a custom registration habit.")}</p>
         <div className="singing-parameter-grid">
           <fieldset disabled={s.register.style!==0}><Encoder slot={0} label={label("覆盖层重量", "Cover weight")} value={s.register.weight} min={0} max={1} onChange={(weight)=>editRegister({weight})} format={number()} /></fieldset>
           <fieldset disabled={s.register.style!==0}><Encoder slot={1} label={label("内收程度", "Adduction")} value={s.register.adduction} min={0} max={1} onChange={(adduction)=>editRegister({adduction})} format={number()} /></fieldset>
           <Encoder slot={2} label={label("组织阻尼", "Tissue damping")} value={s.register.damping} min={0.7} max={1.3} onChange={(damping)=>editRegister({damping})} format={number("×")} />
-          <Encoder slot={3} label={label("唱法过渡时间", "Style transition")} value={s.register.transition} min={0.01} max={1} onChange={(transition)=>editRegister({transition})} format={number("s")} />
         </div>
-        <label><input type="checkbox" checked={s.register.tension!==null} onChange={(event)=>editRegister({tension:event.target.checked?registerState?.tension??1:null})}/>{label("手动张力（关闭自动音准）", "Manual tension (disable pitch servo)")}</label>
-        {s.register.tension!==null&&<Encoder slot={0} label={label("张力倍率", "Tension ratio")} value={s.register.tension} min={0.5} max={6} onChange={(tension)=>editRegister({tension})} format={number("×")} />}
         {registerState&&<div className="register-status" role="status">
           {label("目标 / 实测", "Target / measured")} {registerState.target.toFixed(1)} / {registerState.measured.toFixed(1)} Hz · {label("闭合比例", "Contact fraction")} {(registerState.contact*100).toFixed(0)}% · Q {registerState.tension.toFixed(2)}
           {registerState.outOfRange&&<p>{label("目标音高超出实验范围，物理模型已限制在 130–650 Hz。", "Requested pitch is outside the experimental range; the physical model is limited to 130–650 Hz.")}</p>}
@@ -150,7 +157,7 @@ export function SingingControlsPanel() {
       </>}
       {(busy||tail)&&<p>{label("停止演唱并等待尾音结束后可切换模型。", "Stop and wait for the release before switching models.")}</p>}
     </details>
-    <EncoderPages label={label("演唱控制", "Singing controls")} pages={pages} />
+    <EncoderPages label={label("声音质感", "Voice tone")} pages={tonePages} />
     {!physical&&<details className="singing-section"><summary>{label("高级声门参数 · 自动 / 手动", "Advanced glottis · auto / manual")}</summary>
       <p>{label("手动值独立于宏观旋钮。开放比例是模型基础值，实际周期还受气压与闭合影响。未勾选时沿用原有映射。", "Manual overrides are independent of macro controls. Open quotient is a base value; pressure and closure also affect the effective cycle. Unchecked values use the original mapping.")}</p>
       <div className="singing-parameter-grid">{sourceSpecs.map(([cn, en, min, max, fallback, unit], index) => {
@@ -177,7 +184,20 @@ export function SingingControlsPanel() {
     {!physical&&<details className="singing-section"><summary>{label("引擎实际声门参数", "Effective engine source parameters")}</summary>
       {effective ? <dl className="singing-diagnostics">{sourceSpecs.map(([cn, en, , , , unit], i) => <div key={en}><dt>{label(cn, en)}</dt><dd>{effective[i].toFixed(4)} {unit}</dd></div>)}</dl> : <p>{label("按住琴键发声后显示引擎实时读数。", "Hold a key to start audio and display live engine values.")}</p>}
     </details>}
-    <button type="button" className="chip" disabled={busy||tail} onClick={() => { s.reset(); setDraft(normalStructure()); useSing.getState().setVibrato(35); useSing.getState().setTempo(1); useSing.getState().setKey(0); }}>{label("恢复演唱控制默认值", "Reset singing controls")}</button>
+    </details>
+    <details className="singing-section singing-editor"><summary>{label("编辑演唱习惯 · 颤音 / 起收音 / 唱法", "Edit singing habits · vibrato / phrasing / registration")}</summary>
+      <p>{label("习惯提供默认表现，不改变身体与组织；编排中具体音符的唱法和颤音优先。周杰伦参考的推荐习惯沿用工程设置，尚未从录音拟合。", "Habits provide defaults without changing body or tissue. Per-note registration and vibrato override them. The Jay reference recommendation uses engineering settings, not fitted singing habits.")}</p>
+      <VoiceProfiles zh={zh} locked={busy||tail} kind="habit"/>
+      <EncoderPages label={label("习惯参数", "Habit controls")} pages={habitPages}/>
+      {physical&&<details className="singing-section"><summary>{label("默认唱法与张力", "Default registration and tension")}</summary>
+        <label>{label("唱法取向", "Registration intent")}<select aria-label={label("唱法取向", "Registration intent")} value={s.register.style} onChange={e=>editRegister({style:Number(e.target.value)})}>
+          {[["自定义组织控制","Custom tissue controls"],["胸声取向","Chest-like"],["假声取向","Falsetto-like"],["头声取向","Head-like"],["混声协调取向","Coordinated blend"]].map(([cn,en],i)=><option value={i} key={i}>{label(cn,en)}</option>)}
+        </select></label>
+        <Encoder slot={0} label={label("唱法过渡时间", "Style transition")} value={s.register.transition} min={0.01} max={1} onChange={transition=>editRegister({transition})} format={number("s")}/>
+        <label><input type="checkbox" checked={s.register.tension!==null} onChange={e=>editRegister({tension:e.target.checked?registerState?.tension??1:null})}/>{label("手动张力（关闭自动音准）", "Manual tension (disable pitch servo)")}</label>
+        {s.register.tension!==null&&<Encoder slot={1} label={label("张力倍率", "Tension ratio")} value={s.register.tension} min={0.5} max={6} onChange={tension=>editRegister({tension})} format={number("×")}/>}
+      </details>}
     <p className="singing-note">{label("颤音延迟与渐入在下一个音符或重新开始演唱时应用。原模型的高级声门覆盖仍保留，仅在原模型下生效。", "Vibrato delay and fade apply to the next note or restarted song. Advanced parametric overrides are retained and apply only to the original source.")}</p>
+    </details>
   </div>;
 }

@@ -24,6 +24,7 @@ import { ResizeGrip } from "./components/ResizeGrip.tsx";
 import { presetOf, PRESETS } from "./body.ts";
 import { setLocale, useLocale, useT } from "./i18n.ts";
 import { OrganGuide } from "./components/OrganGuide.tsx";
+import { VoicePicker } from "./components/VoicePicker.tsx";
 
 // three.js only loads when the 3D view is first shown
 const AnatomyView3D = lazy(() => import("./components/AnatomyView3D.tsx").then((m) => ({ default: m.AnatomyView3D })));
@@ -135,6 +136,8 @@ function ViewToggles() {
 function BodyControl() {
   const body = useStore((s) => s.body);
   const setBody = useStore((s) => s.setBody);
+  const sing = useStore((s) => s.mode === "sing");
+  if(sing && !inPlugin)return <VoicePicker />;
   return (
     <div className="body-control">
       <Segmented<BodyName>

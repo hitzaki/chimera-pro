@@ -2992,6 +2992,15 @@ html:lang(zh-CN) .enc-label { font-size: 13px; line-height: 1.5; }
 .organ-guide-item strong { font-size: 13px; font-weight: 500; }
 .organ-guide-item p { color: var(--label); font-size: 12px; line-height: 1.85; margin: 5px 0 0; }
 .profile-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.voice-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; width: min(100%, 540px); font-size: 12px; }
+.voice-picker label, .profile-fields label { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--label); }
+.voice-picker select { width: 100%; min-width: 0; padding: 7px; background: var(--black); color: var(--white); border: 1px solid var(--line-strong); border-radius: 3px; font: inherit; }
+.voice-picker-hint, .voice-picker-error { grid-column: 1 / -1; line-height: 1.6; color: var(--label); }
+.voice-picker-error { color: var(--white); }
+.profile-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 12px 0; }
+.profile-management { margin: 12px 0; padding-top: 10px; border-top: 1px solid var(--frame); }
+.singing-editor > summary { font-size: 14px; padding: 4px 0; }
+.singing-editor .singing-section { margin-top: 10px; }
 .voice-profiles > label { display: block; margin: 8px 0; }
 .singing-section audio { display: block; max-width: 100%; margin: 8px 0; }
 .singing-section textarea { width: 100%; min-height: 72px; box-sizing: border-box; }

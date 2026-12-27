@@ -1,58 +1,42 @@
-import { useState } from "react";
-import { ARTIC_SPECS } from "../../wasm/engine.ts";
-import { engine } from "../../audio/AudioEngine.ts";
-import { useSingingControls } from "../singingControls.ts";
-import { useStore } from "../store.ts";
-import { useSing } from "../singing.ts";
-import { parseProfile, readProfiles, validateProfile, writeProfiles, type VoiceProfile } from "../voiceProfiles.ts";
-import jayReference from "../profiles/jay-reference.json";
+import { useEffect, useState } from "react";
+import { ARTIC_SPECS, DEFAULT_SOURCE } from "../../wasm/engine.ts";
+import { parseVoiceDocument, type Timbre, type SingingHabit } from "../voiceLibraryData.ts";
+import { useVoiceLibrary, captureVoice, selectedTone, selectedHabit, savePart, importParts, restorePart, deletePart } from "../voiceLibrary.ts";
 
-export function VoiceProfiles({zh,locked}:{zh:boolean;locked:boolean}) {
-  const label=(cn:string,en:string)=>zh?cn:en;
-  const [loaded]=useState(()=>{
-    try{return {profiles:readProfiles(localStorage,ARTIC_SPECS),error:""};}catch(e){return {profiles:[] as VoiceProfile[],error:String(e)};}
-  });
-  const [error,setError]=useState(loaded.error);
-  const [profiles,setProfiles]=useState<VoiceProfile[]>(loaded.profiles);
-  const [selected,setSelected]=useState(-1);
-  const [name,setName]=useState("");
-  const [notes,setNotes]=useState("");
-  const [json,setJson]=useState("");
-  const [baseline,setBaseline]=useState<VoiceProfile|null>(null);
-  const capture=(title:string):VoiceProfile=>{
-    const s=useSingingControls.getState(),base=useStore.getState();
-    return validateProfile({format:"chimera-voice",version:1,name:title,notes,body:base.body,
-      settings:{register:s.register,controls:s.controls,structure:s.structure,macros:{...base.source,...s.macros},vibratoDelay:s.vibratoDelay,vibratoFade:s.vibratoFade},vibrato:useSing.getState().vibrato},ARTIC_SPECS);
+/** Management is secondary; applying a preset lives in the top-left picker. */
+export function VoiceProfiles({zh,locked,kind}:{zh:boolean;locked:boolean;kind:"tone"|"habit"}) {
+  const label=(cn:string,en:string)=>zh?cn:en,s=useVoiceLibrary();
+  const data=kind==="tone"?selectedTone():selectedHabit(),id=kind==="tone"?s.toneId:s.habitId;
+  const custom=(kind==="tone"?s.tones:s.habits).some(e=>e.id===id);
+  const [name,setName]=useState(data.name),[notes,setNotes]=useState(data.notes);
+  const [json,setJson]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
+  useEffect(()=>{setName(data.name);setNotes(data.notes);setNotice("");},[id,data.name,data.notes]);
+  const run=(fn:()=>void)=>{try{fn();setError("");}catch(e){setError(String(e instanceof Error?e.message:e));}};
+  const title=label(kind==="tone"?"音色":"习惯",kind==="tone"?"voice":"habits");
+  const save=(update:boolean)=>run(()=>{savePart(kind,name,notes,update);setNotice(label("已保存，可在左上角直接选择。","Saved. Available in the top-left selector."));});
+  const exported=():Timbre|SingingHabit=>{
+    const current=captureVoice(),value=kind==="tone"?current.tone:current.habit;
+    return {...value,name:name.trim()||data.name,notes};
   };
-  const run=(action:()=>void)=>{try{action();setError("");}catch(e){setError(String(e instanceof Error?e.message:e));}};
-  const persist=(next:VoiceProfile[])=>{writeProfiles(localStorage,next);setProfiles(next);};
-  const apply=(p:VoiceProfile)=>{
-    if(locked || useSing.getState().playing || useStore.getState().heldNotes.length || (engine.latest?.t.gate??0)>0.01) throw new Error(label("请先停止并等待尾音结束。","Stop and wait for the release first."));
-    // Apply complete state with overrides before the body rebuild, so no stale profile leaks through.
-    useSingingControls.getState().edit(structuredClone(p.settings));
-    useStore.getState().setBody(p.body);
-    useSing.getState().setVibrato(p.vibrato);
-    setName(p.name);setNotes(p.notes);
-  };
-  return <details className="singing-section voice-profiles"><summary>{label("音色档案 · 保存 / 对比 / 导入导出","Voice profiles · save / compare / exchange")}</summary>
-    <p>{label("档案保存体型、声源、组织、器官偏移与演唱时序；不保存歌词或旋律。应用与对比需停播。","Profiles keep body, source, tissue, articulation offsets and singing timing; lyrics and melodies are separate. Stop before applying or comparing.")}</p>
-    <label>{label("档案名称","Profile name")} <input aria-label={label("档案名称","Profile name")} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
-    <label>{label("调音备注与依据","Tuning notes and evidence")} <textarea aria-label={label("调音备注与依据","Tuning notes and evidence")} maxLength={4000} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
-    <label>{label("本地档案","Local profiles")} <select aria-label={label("本地档案","Local profiles")} value={selected} onChange={e=>{const index=Number(e.target.value);setSelected(index);if(profiles[index]){setName(profiles[index].name);setNotes(profiles[index].notes);}}}>
-      <option value={-1}>{label("请选择","Select a profile")}</option>{profiles.map((p,i)=><option key={i} value={i}>{p.name}</option>)}
-    </select></label>
-    <div className="profile-actions">
-      <button className="chip" onClick={()=>run(()=>{const p=capture(name);persist([...profiles,p]);setSelected(profiles.length);})}>{label("另存档案","Save new profile")}</button>
-      <button className="chip" disabled={selected<0} onClick={()=>run(()=>{const next=[...profiles];next[selected]=capture(name);persist(next);})}>{label("覆盖档案","Update profile")}</button>
-      <button className="chip" disabled={locked||selected<0} onClick={()=>run(()=>{setBaseline(capture(label("对比基线","Comparison baseline")));apply(profiles[selected]);})}>{label("应用并记住基线","Apply and keep baseline")}</button>
-      <button className="chip" disabled={locked||!baseline} onClick={()=>run(()=>{const current=capture(name||label("当前音色","Current voice"));apply(baseline!);setBaseline(current);})}>{label("交换 A / B","Swap A / B")}</button>
-      <button className="chip" disabled={selected<0} onClick={()=>run(()=>{persist(profiles.filter((_,i)=>i!==selected));setSelected(-1);})}>{label("删除档案","Delete profile")}</button>
-      <button className="chip" onClick={()=>run(()=>setJson(JSON.stringify(capture(name),null,2)))}>{label("导出到 JSON","Export to JSON")}</button>
+  return <div className="voice-profiles">
+    <div className="profile-fields">
+      <label>{label(`${title}名称`,kind==="tone"?"Voice name":"Habit name")}<input aria-label={label(`${title}名称`,kind==="tone"?"Voice name":"Habit name")} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
+      <label>{label("备注", "Notes")}<textarea aria-label={label(`${title}备注`,`${title} notes`)} maxLength={4000} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
     </div>
-    <label>{label("档案 JSON","Profile JSON")} <textarea aria-label={label("档案 JSON","Profile JSON")} spellCheck={false} maxLength={100000} value={json} onChange={e=>setJson(e.target.value)}/></label>
-    <button className="chip" onClick={()=>run(()=>{const p=parseProfile(json,ARTIC_SPECS);persist([...profiles,p]);setSelected(profiles.length);setName(p.name);setNotes(p.notes);})}>{label("校验并导入档案","Validate and import profile")}</button>
-    <button className="chip" onClick={()=>run(()=>{const p=validateProfile(jayReference,ARTIC_SPECS);setJson(JSON.stringify(p,null,2));setName(p.name);setNotes(p.notes);})}>{label("载入周杰伦参考档案","Load Jay Chou reference profile")}</button>
-    <p>{label("参考档案已用本地分离人声做声学拟合与合成验证。参数是模型估计，不是真人器官实测，听感仍待评。载入后先校验导入，再停播应用。","The reference profile was acoustically fitted and checked against separated local vocals. Values are model estimates, not measured anatomy; listening similarity remains unverified. Validate/import, then apply while stopped.")}</p>
-    {error&&<p role="alert">{error}</p>}
-  </details>;
+    <div className="profile-actions">
+      <button className="chip" disabled={s.busy||locked} onClick={()=>save(false)}>{label(`另存为新${title}`,"Save as new")}</button>
+      <button className="chip" disabled={s.busy||locked||!custom} onClick={()=>save(true)}>{label(`保存到当前${title}`,"Save changes")}</button>
+      <button className="chip" disabled={s.busy} onClick={()=>void restorePart(kind)}>{label(`恢复已保存的${title}`,"Restore saved settings")}</button>
+    </div>
+    <details className="profile-management"><summary>{label("档案管理 · 导入 / 导出 / 删除","Manage · import / export / delete")}</summary>
+      <p>{label("导入只保存档案，不会改变当前声音；导入后在左上角选择。兼容旧版完整音色档案，会拆分为音色和习惯。","Import stores presets without changing the voice. Select them at the top left. Legacy combined profiles are split into voice and habits.")}</p>
+      <div className="profile-actions">
+        <button className="chip" onClick={()=>run(()=>setJson(JSON.stringify(exported(),null,2)))}>{label(`导出当前${title}`,"Export current settings")}</button>
+        <button className="chip" disabled={s.busy||locked||!custom} onClick={()=>run(()=>{void deletePart(kind);})}>{label(`删除当前${title}`,"Delete selected preset")}</button>
+      </div>
+      <label>{label("档案内容（JSON）","Profile document (JSON)")}<textarea aria-label={label(`${title}档案内容`,`${title} document`)} spellCheck={false} maxLength={100000} value={json} onChange={e=>setJson(e.target.value)}/></label>
+      <button className="chip" onClick={()=>run(()=>{importParts(parseVoiceDocument(json,ARTIC_SPECS,DEFAULT_SOURCE));setNotice(label("已导入，请在左上角选择。","Imported. Select it at the top left."));})}>{label("导入档案","Import presets")}</button>
+    </details>
+    {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
+  </div>;
 }

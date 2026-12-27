@@ -27,7 +27,7 @@ const Y = (v: number) => P + v * (H - 2 * P);
  * shows the body at once and rebuilds the voice on release (a new airway, as a preset switch
  * does); the arrow keys move it a step at a time (left/right toward male/female, down toward child).
  */
-export function BodyPad() {
+export function BodyPad({disabled=false}:{disabled?:boolean}={}) {
   const body = useStore((s) => s.body);
   const previewBody = useStore((s) => s.previewBody);
   const setBody = useStore((s) => s.setBody);
@@ -60,7 +60,8 @@ export function BodyPad() {
     <div
       className="body-pad"
       role="slider"
-      tabIndex={0}
+      tabIndex={disabled?-1:0}
+      aria-disabled={disabled||undefined}
       aria-label={t("Body between male, female and child")}
       aria-valuetext={bodyLabel(body)}
       aria-valuenow={Math.round(body.child * 100)}
@@ -68,7 +69,7 @@ export function BodyPad() {
       aria-valuemax={100}
       title={`${bodyLabel(body)} — drag between male, female and child; arrow keys step`}
       onPointerDown={(e) => {
-        if (e.button !== 0) return;
+        if (disabled || e.button !== 0) return;
         (e.currentTarget as Element).setPointerCapture(e.pointerId);
         drag.current = { id: e.pointerId, at: useStore.getState().body };
         move(at(e));
@@ -78,6 +79,7 @@ export function BodyPad() {
       onPointerCancel={end}
       onLostPointerCapture={end}
       onKeyDown={(e) => {
+        if(disabled)return;
         const b = useStore.getState().body;
         const next =
           e.key === "ArrowLeft" ? { ...b, female: q(b.female - STEP) }
