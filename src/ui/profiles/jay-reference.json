@@ -1,0 +1,16 @@
+{
+  "format": "chimera-voice",
+  "version": 1,
+  "name": "周杰伦参考 · 待听评",
+  "notes": "实验调音起点，不是克隆、真人生理参数或已匹配音色。公开访谈支持其重视乐器化的声音与个人咬字风格；不能由此推断鼻腔开放、声带质量或张力。本档案的全部数值都是工程假设，未经真人音频拟合与听评。先使用自创元音/音阶，A/B 调整气声、明暗、滑音和口型。资料：https://www.rfa.org/mandarin/yataibaodao/zhou_jielun-20071226.html ；https://ent.sina.com.cn/x/2006-10-17/ba1288356.shtml 。没有抓取歌曲、视频音轨或歌词。",
+  "body": {"female": 0, "child": 0},
+  "settings": {
+    "register": {"physical": true, "style": 4, "weight": 1, "adduction": 0.5, "damping": 1, "transition": 0.12, "tension": null},
+    "controls": {"enabled": false, "source": {}, "offsets": {"jaw": -0.08, "lipAp": -0.03}, "attack": 0.04, "release": 0.12, "onsetBreath": 0.12, "glide": 0.08},
+    "structure": [1, 1, 1, 1],
+    "macros": {"f0": 220, "glide": 0.08, "pressure": 7.2, "breathiness": 0.2, "tension": 0.5, "fry": 0, "roughness": 0.1, "vibratoDepth": 0, "vibratoRate": 5.5, "drift": 5, "voiced": true, "brightness": 0.25},
+    "vibratoDelay": 0.35,
+    "vibratoFade": 0.4
+  },
+  "vibrato": 25
+}
