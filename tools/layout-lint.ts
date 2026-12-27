@@ -376,8 +376,10 @@ async function main() {
           input.dispatchEvent(new Event("input", { bubbles: true }));
         };
         const out: string[] = [];
+        const activeModal=document.querySelector<HTMLDialogElement>("dialog[open]");
         for (const input of document.querySelectorAll<HTMLInputElement>(".enc-input")) {
           if(input.matches(":disabled"))continue;
+          const modal=document.querySelector("dialog[open]");if(modal&&!modal.contains(input))continue;
           const enc = input.closest(".encoder")!;
           if (!enc.checkVisibility()) continue;
           const box = () => {
@@ -389,6 +391,7 @@ async function main() {
           for (const end of [input.min, input.max]) {
             turn(input, end);
             await frame();
+            if(activeModal&&!activeModal.open){out.push(`Profile dialog closed while adjusting ${enc.querySelector(".enc-label")?.textContent}`);return out;}
             const now = box();
             if (now !== at) out.push(`${enc.querySelector(".enc-label")?.textContent} at ${end === input.min ? "min" : "max"} "${(enc.querySelector(".enc-readout") as HTMLElement).innerText}": readout [${at}] became [${now}]`);
           }
@@ -405,7 +408,7 @@ async function main() {
     // every encoder page of the screens on the right (each page has its own labels)
     const pages = async (state: string) => {
       await steady(state);
-      const tabs = page.locator(".right .enc-tab:visible");
+      const tabs = await page.locator("dialog[open]").count()?page.locator("dialog[open] .enc-tab:visible"):page.locator(".right .enc-tab:visible");
       for (let i = 1; i < (await tabs.count()); i++) {
         await tabs.nth(i).click();
         const name = `${state}, controls page ${(await tabs.nth(i).textContent())?.trim()}`;
@@ -456,18 +459,16 @@ async function main() {
       // (the plugin sings what the host plays: no tunes, no clips)
       if (m === "sing" && !plugin) {
         // Editors are collapsed in the daily flow; inspect their controls explicitly too.
-        const editors=page.locator(".singing-editor");
-        for(let i=0;i<await editors.count();i++){
-          await editors.nth(i).evaluate(el=>{
-            (el as HTMLDetailsElement).open=true;
-            el.querySelectorAll("details").forEach(d=>d.open=true);
-          });
+        for(let i=0;i<2;i++){
+          await page.locator(".voice-picker select").nth(i).selectOption("@edit");
+          const editor=page.locator("dialog[open]");await editor.waitFor();
+          await editor.evaluate(el=>el.querySelectorAll("details").forEach(d=>d.open=true));
           await check(`sing, editor ${i+1}`);
+          if(!await page.locator('dialog[open]').count())throw new Error(`Profile editor ${i+1} closed before inspection`);
           await pages(`sing, editor ${i+1}`);
-          await editors.nth(i).evaluate(el=>{
-            (el as HTMLDetailsElement).open=false;
-            el.querySelectorAll("details").forEach(d=>d.open=false);
-          });
+          if(!await page.locator('dialog[open]').count())throw new Error(`Profile editor ${i+1} closed while adjusting controls`);
+          await page.locator("dialog[open] .profile-dialog-head button").click();
+          await page.locator("dialog").waitFor({state:"detached"});
         }
         // a tune singing the lyrics, then a recorded clip offered to save
         await page.locator(".lyrics textarea").fill("a line of words long enough to keep on singing\nand a second line to be sure");

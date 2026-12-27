@@ -16,8 +16,9 @@ try {
   await page.goto(process.env.CHIMERA_URL??"http://127.0.0.1:5318/", { waitUntil: "networkidle" });
   if (await page.locator("html").getAttribute("lang") === "en") await page.locator(".language-switch").click();
   await page.getByRole("radio", { name: "演唱", exact: true }).click();
-  await page.getByText("编辑音色 · 身体 / 组织 / 声音质感",{exact:true}).click();
   await page.getByLabel("待演唱的歌词", { exact: true }).fill("");
+  await page.getByRole("combobox",{name:"选择音色",exact:true}).selectOption("@edit");
+  await page.getByRole("dialog").waitFor();
   await page.getByText("身体结构 · 停播后应用", { exact: true }).click();
   await page.getByRole("slider", { name: "整体尺寸", exact: true }).fill("0");
   await page.getByRole("button", { name: "应用结构", exact: true }).click();
@@ -31,8 +32,7 @@ try {
   assert.equal(await page.getByRole("checkbox", { name: "手动 · 开放比例", exact: true }).isChecked(), false);
   await page.getByRole("checkbox", { name: "手动 · 开放比例", exact: true }).check();
   await page.getByRole("slider", { name: "开放比例", exact: true }).fill("800");
-  await page.locator(".keys .key.white").first().focus();
-  await page.keyboard.down("a");
+  await page.getByRole("button",{name:"试听个人档案 · ah",exact:true}).click();
   await page.waitForFunction(() => window.__chimeraEngine?.latest?.t?.outRms > 0.001);
   await page.waitForFunction(() => Math.abs(window.__chimeraEngine.latest.singing.body[0] - 0.85) < 0.001);
   checks.push("Anatomy chosen before audio startup is applied; automatic dials cannot be changed by dragging.");
@@ -46,18 +46,20 @@ try {
   checks.push("Auto mode restores the current source mapping.");
   await page.getByText("身体结构 · 停播后应用", { exact: true }).click();
   assert(await page.getByRole("button", { name: "应用结构", exact: true }).isDisabled());
-  await page.keyboard.up("a");
+  await page.getByRole("button",{name:"停止试听",exact:true}).click();
   await page.getByRole("button", { name: "应用结构", exact: true }).waitFor();
   await page.getByRole("slider", { name: "整体尺寸", exact: true }).fill("1000");
   await page.getByRole("button", { name: "应用结构", exact: true }).click();
   await page.waitForFunction(() => Math.abs(window.__chimeraEngine.latest.singing.body[0] - 1.15) < 0.001);
   checks.push("Anatomy changes are blocked during notes, then rebuild the stopped engine.");
+  await page.getByRole("button",{name:"关闭档案窗口",exact:true}).click();
   await page.getByRole("radio", { name: "发声实验", exact: true }).click();
   await page.waitForFunction(() => window.__chimeraEngine.latest.singing.enabled === false && window.__chimeraEngine.latest.singing.body[0] === 1);
   checks.push("Leaving Sing removes overrides and restores the original anatomy.");
   await page.getByRole("radio", { name: "演唱", exact: true }).click();
   await page.waitForFunction(() => Math.abs(window.__chimeraEngine.latest.singing.body[0] - 1.15) < 0.001);
-  await page.getByText("编辑音色 · 身体 / 组织 / 声音质感",{exact:true}).click();
+  await page.getByRole("combobox",{name:"选择音色",exact:true}).selectOption("@edit");
+  await page.getByRole("dialog").waitFor();
   await page.getByRole("button", { name: "恢复已保存的音色", exact: true }).click();
   await page.waitForFunction(() => window.__chimeraEngine.latest.singing.body[0] === 1);
   for (const size of [390, 768, 1440]) {
