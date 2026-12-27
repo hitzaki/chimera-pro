@@ -1,7 +1,7 @@
 import type { Gesture, Plan, SungNote, Syllable, BodyMix } from "../wasm/types.ts";
 import type { RegisterControls } from "../wasm/singing.ts";
 
-export interface PerformanceNote { midi:number|null; beats:number; syllable:string; breath:number; vibrato:number; style:number; }
+export interface PerformanceNote { midi:number|null; beats:number; syllable:string; breath:number; vibrato:number|null; style:number|null; }
 export interface Performance {format:"chimera-performance";version:1;name:string;bpm:number;notes:PerformanceNote[];}
 export interface RegisterEvent {at:number;controls:RegisterControls;}
 export interface PerformancePlan extends Plan {registerEvents:RegisterEvent[]; times:[number,number][]; rows:number[];}
@@ -32,8 +32,8 @@ export function parsePerformance(json:string):Performance {
     if(typeof n.syllable!=="string"||n.syllable.length>80)throw new Error("Invalid syllable");
     if(midi!==null&&n.syllable==="-"&&!canHold)throw new Error("Melisma requires a preceding voiced note");
     canHold=midi!==null;
-    const style=num(n.style,0,4,"style");if(!Number.isInteger(style))throw new Error("style must be integer");
-    return {midi,beats:num(n.beats,0.25,16,"beats"),syllable:n.syllable,breath:num(n.breath,0.5,1.2,"breath"),vibrato:num(n.vibrato,0,80,"vibrato"),style};
+    const style=n.style===null?null:num(n.style,0,4,"style");if(style!==null&&!Number.isInteger(style))throw new Error("style must be integer");
+    return {midi,beats:num(n.beats,0.25,16,"beats"),syllable:n.syllable,breath:num(n.breath,0.5,1.2,"breath"),vibrato:n.vibrato===null?null:num(n.vibrato,0,80,"vibrato"),style};
   });
   const bpm=num(p.bpm,40,180,"BPM");
   if(notes.reduce((a: number,n:PerformanceNote)=>a+n.beats*60/bpm,0)>300)throw new Error("Performance exceeds five minutes");
@@ -43,7 +43,7 @@ export function parsePerformance(json:string):Performance {
 
 /** Rest boundaries split phrases. Register changes run on the audio clock, not UI timers. */
 export function compilePerformance(p:Performance,body:BodyMix,base:RegisterControls,
-  syllables:(text:string)=>Syllable[],planSong:(notes:SungNote[],o:{body:BodyMix;bpm:number;t0:number;vibrato:number})=>Plan):PerformancePlan {
+  syllables:(text:string)=>Syllable[],planSong:(notes:SungNote[],o:{body:BodyMix;bpm:number;t0:number;vibrato:number})=>Plan,defaultVibrato=35):PerformancePlan {
   const gestures:Gesture[]=[],segments:Plan["segments"]=[],registerEvents:RegisterEvent[]=[],times:[number,number][]=[],rows:number[]=[];
   const beat=60/p.bpm;let t=0.5,end=0.5;
   let phrase:SungNote[]=[],phraseStart=t;
@@ -73,10 +73,11 @@ export function compilePerformance(p:Performance,body:BodyMix,base:RegisterContr
     if(!phrase.length)phraseStart=t;
     phrase.push({midi:n.midi,beats:n.beats,syl});
     times.push([t,t+duration]);rows.push(i);
-    registerEvents.push({at:t-0.08,controls:{...base,style:n.style}});
+    registerEvents.push({at:t-0.08,controls:{...base,style:n.style??base.style}});
     // These are extra control gestures, never waveform edits. Respect stop consonants.
     gestures.push({t0:t,t1:t+duration-0.02,rampIn:Math.min(0.06,duration/4),rampOut:0.04,strength:4,targets:{breath:n.breath},label:"performance dynamics"});
-    if(n.vibrato>0&&duration>0.3)gestures.push({t0:t+0.22,t1:t+duration-0.05,rampIn:Math.min(0.3,duration/3),rampOut:0.04,strength:4,targets:{vibrato:n.vibrato},label:"vibrato"});
+    const vibrato=n.vibrato??defaultVibrato;
+    if(vibrato>0&&duration>0.3)gestures.push({t0:t+0.22,t1:t+duration-0.05,rampIn:Math.min(0.3,duration/3),rampOut:0.04,strength:4,targets:{vibrato},label:"vibrato"});
     t+=duration;
   }
   flush();
