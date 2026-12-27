@@ -48,8 +48,22 @@ def score(features,target):
         losses.append(np.average(huber,weights=weights))
     return float(np.mean(losses))
 
+def check_probe_cache(exe,out):
+    """A changed renderer or feature extractor must never reuse profile-only feature keys."""
+    out.mkdir(parents=True,exist_ok=True)
+    stamp=out/'probe-engine.json'
+    identity={'probe_sha256':hashlib.sha256(exe.read_bytes()).hexdigest(),
+        'features_sha256':hashlib.sha256(Path(__file__).with_name('acoustics.py').read_bytes()).hexdigest(),
+        'bridge_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
+    if stamp.exists():
+        if json.loads(stamp.read_text())!=identity:raise ValueError('Probe cache belongs to another engine or analyzer; use a new output directory')
+    elif any(out.glob('*.features.json')) or any(out.glob('*.f32')):
+        raise ValueError('Legacy probe cache has no engine identity; preserve it and use a new output directory')
+    else:stamp.write_text(json.dumps(identity,indent=2),encoding='utf-8')
+
 class Probe:
     def __init__(self,exe,out):
+        check_probe_cache(exe,out)
         self.out=out;self.history=[]
         self.process=subprocess.Popen([str(exe)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1)
     def run(self,profile):

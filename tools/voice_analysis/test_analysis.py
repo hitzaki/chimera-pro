@@ -4,10 +4,18 @@ import numpy as np
 import soundfile as sf
 from acoustics import frame_features,mono16,measure
 from separate import validate_outputs
-from fit_profile import score,profile_for
+from fit_profile import score,profile_for,check_probe_cache
 from publish_profile import checked_profile,settings_hash
 
 class AnalysisTests(unittest.TestCase):
+    def test_probe_cache_rejects_a_changed_engine_and_unbound_legacy_features(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);exe=root/'probe.exe';exe.write_bytes(b'baseline');out=root/'cache'
+            check_probe_cache(exe,out);check_probe_cache(exe,out)
+            exe.write_bytes(b'candidate')
+            with self.assertRaisesRegex(ValueError,'another engine'):check_probe_cache(exe,out)
+            legacy=root/'legacy';legacy.mkdir();(legacy/'old.features.json').write_text('{}')
+            with self.assertRaisesRegex(ValueError,'Legacy'):check_probe_cache(exe,legacy)
     def test_stem_validation_reproduces_silent_double_duration_writer_bug(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);t=np.arange(16000)/16000

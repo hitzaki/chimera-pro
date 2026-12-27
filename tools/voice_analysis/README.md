@@ -67,6 +67,15 @@ finite metrics and an exact SHA256 match of the measured audible settings before
 third-file Resemblyzer cosines. Isolated synthetic vowels and mixed/processed singing differ from
 the speech domain this encoder was trained on; cosine is not a perceptual score or identity probability.
 
+Probe caches now bind to the renderer binary and feature-extractor hashes. Reuse with changed engines
+is rejected; preserve historical caches and choose a new output directory for a new engine.
+`pitch_steps.py --profile PROFILE --probe PROBE.exe --out WORKSPACE_OUTPUT` measures basic continuous
+pitch changes with independent Praat audio analysis. Optional `--style 1..4` and `--pressure` allow
+controlled cross-condition checks. This is not a naturalness judge or a reference song.
+`transcribe_local.py VOCALS.wav --model WORKSPACE_MODEL --out WORKSPACE_OUTPUT` uses the locally
+installed faster-whisper 1.2.1 CPU/int8 model to recognize a supplied excerpt. Tiny-model words and
+timestamps can be wrong, so check them against actual supplied material before creating a score.
+
 ```powershell
 . .\tools\voice-analysis-env.ps1
 & $voicePython tools/voice_analysis/test_analysis.py

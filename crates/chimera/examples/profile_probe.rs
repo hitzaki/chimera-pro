@@ -1,5 +1,6 @@
 //! JSON-lines bridge for offline inverse-timbre experiments. Only sustained vowels, no songs.
 //! Each request: {profile, output, pitches:[Hz], vowels:[IPA], seconds:1.2}.
+//! continuous:true retains the voice across basic pitch-step exercises and returns control traces.
 use chimera::{
     anatomy::human::{ArticKey, BodyMix},
     engine::Engine,
@@ -59,7 +60,11 @@ fn render(request: Value) -> Result<Value, Box<dyn std::error::Error>> {
     if pitches.len() > 12 || vowels.len() > 12 {
         return Err("too many probes".into());
     }
-    let seconds = request["seconds"].as_f64().unwrap_or(1.2).clamp(0.5, 3.0);
+    let continuous = request["continuous"].as_bool().unwrap_or(false);
+    let seconds = request["seconds"]
+        .as_f64()
+        .unwrap_or(1.2)
+        .clamp(if continuous { 0.15 } else { 0.5 }, 3.0);
     let fs = 48000.0;
     let n = (seconds * fs) as usize;
     let output = PathBuf::from(request["output"].as_str().ok_or("missing output path")?);
@@ -69,39 +74,77 @@ fn render(request: Value) -> Result<Value, Box<dyn std::error::Error>> {
     let mut file = fs::File::create(&output)?;
     let mut segments = Vec::new();
     let mut offset = 0;
-    for pitch in pitches {
+    let pairs: Vec<_> = if continuous {
+        vowels
+            .iter()
+            .flat_map(|vowel| pitches.iter().map(move |pitch| (pitch, vowel)))
+            .collect()
+    } else {
+        pitches
+            .iter()
+            .flat_map(|pitch| vowels.iter().map(move |vowel| (pitch, vowel)))
+            .collect()
+    };
+    let mut previous_vowel = String::new();
+    let mut voice: Option<Engine> = None;
+    for (pitch, vowel) in pairs {
         let hz = pitch.as_f64().ok_or("invalid pitch")?;
         if !hz.is_finite() || !(130.0..=650.0).contains(&hz) {
             return Err("pitch outside physical range".into());
         }
-        for vowel in vowels {
-            let ipa = vowel.as_str().ok_or("invalid vowel")?;
-            let articulation = vowel_artic(ipa, body).ok_or("unknown vowel")?;
+        let ipa = vowel.as_str().ok_or("invalid vowel")?;
+        let articulation = vowel_artic(ipa, body).ok_or("unknown vowel")?;
+        let fresh = !continuous || voice.is_none() || previous_vowel != ipa;
+        if fresh {
             let mut e = Engine::new(fs);
             e.set_body(body);
             e.set_singing_structure(ratios);
             e.voice_mut().set_singing(singing);
             e.voice_mut().set_register(register);
             e.set_source(&source);
-            e.set_source(&SourcePatch {
-                f0: Some(hz),
-                vibrato_depth: Some(0.0),
-                ..Default::default()
-            });
-            e.set_artic(&articulation, Some(false));
-            e.set_gate(1.0);
-            let mut samples = vec![0.0f32; n];
-            for block in samples.chunks_mut(128) {
-                e.render(block);
-            }
-            if samples.iter().any(|x| !x.is_finite()) || e.voice().body_cover.fault {
-                return Err("voice numerical fault".into());
-            }
-            let bytes: Vec<u8> = samples.iter().flat_map(|x| x.to_le_bytes()).collect();
-            file.write_all(&bytes)?;
-            segments.push(json!({"hz":hz,"vowel":ipa,"offset":offset,"samples":n,"measuredHz":e.voice().glottis.f0_now}));
-            offset += n;
+            voice = Some(e);
+            previous_vowel = ipa.to_string();
         }
+        let e = voice.as_mut().unwrap();
+        e.set_source(&SourcePatch {
+            f0: Some(hz),
+            vibrato_depth: Some(0.0),
+            ..Default::default()
+        });
+        e.set_artic(&articulation, Some(false));
+        e.set_gate(1.0);
+        if continuous && fresh {
+            for _ in 0..375 {
+                e.render(&mut [0.0; 128]);
+            }
+        }
+        let mut samples = vec![0.0f32; n];
+        let mut trace = Vec::new();
+        let mut elapsed = 0;
+        for block in samples.chunks_mut(128) {
+            e.render(block);
+            elapsed += block.len();
+            if continuous {
+                let v = e.voice();
+                trace.push(
+                    json!({"seconds":elapsed as f64/fs,"target":v.register.target,
+                        "measured":v.glottis.f0_now,"q":v.register.q,"weight":v.register.weight,
+                        "contact":v.body_cover.contact,"fault":v.body_cover.fault}),
+                );
+            }
+        }
+        if samples.iter().any(|x| !x.is_finite()) || e.voice().body_cover.fault {
+            return Err("voice numerical fault".into());
+        }
+        let bytes: Vec<u8> = samples.iter().flat_map(|x| x.to_le_bytes()).collect();
+        file.write_all(&bytes)?;
+        let mut segment = json!({"hz":hz,"vowel":ipa,"offset":offset,"samples":n,"measuredHz":e.voice().glottis.f0_now});
+        if continuous {
+            segment["trace"] = json!(trace);
+            segment["fresh"] = json!(fresh);
+        }
+        segments.push(segment);
+        offset += n;
     }
     Ok(json!({"output":output,"sampleRate":fs,"segments":segments}))
 }
