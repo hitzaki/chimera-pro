@@ -2876,3 +2876,24 @@ out (the three entries on `hill-f-aspiration`). The owner chose option (a) of #2
 
 The test still fails cede054^, on both measures and all four renders. Nothing in the engine changed;
 the /v/ timing and /f/ geometry changes go through their own A/B.
+
+## Fork: physical-source posture continuity (user-requested natural-singing work)
+
+The user reported all current Mandarin samples as mechanical, with physical configurations worse
+than parametric ones and a sense of insufficient breath. This is not a successful listening verdict.
+The original source and its judges remain unchanged. This fork's authorized main-branch work uses
+local diagnostic renders and the supplied material; it does not claim to pass the historical CSD/TSP batch.
+
+Cause: the physical excitation used raw control-rate abduction/chink/closure while the existing
+parametric source smooths posture over 4 ms at the simulation sample rate. A regression demonstrated
+a 0.13 cm2 area jump in one 16 kHz output sample after changing breathiness. The physical path now
+smooths those three postures with the existing motor time constant and snaps its initial posture before
+motion begins. Simply reusing the parametric smoother changed the startup load and failed one pitch
+step, so that candidate was rejected; the pitch threshold was not relaxed.
+
+Nine body-cover tests and three realtime/allocation tests pass, as do core/CLI/WASM workspace tests
+excluding the plugin and 183 web tests. Existing goldens need no change. ASR phone diagnostics are
+mixed: the common-word sentence improves, while the fricative/nasal sentence and scale can worsen.
+No global naturalness improvement is claimed. Source waveforms and RMS-matched listening examples,
+the failed reproduction, user feedback, and benchmarks are under workspace `.cache/singing-quality`.
+Remaining work: excitation timbre, vowel/consonant clarity, octave errors, and actual listening acceptance.

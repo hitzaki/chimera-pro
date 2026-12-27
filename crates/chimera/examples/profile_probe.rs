@@ -139,6 +139,13 @@ fn render(request: Value) -> Result<Value, Box<dyn std::error::Error>> {
         let bytes: Vec<u8> = samples.iter().flat_map(|x| x.to_le_bytes()).collect();
         file.write_all(&bytes)?;
         let mut segment = json!({"hz":hz,"vowel":ipa,"offset":offset,"samples":n,"measuredHz":e.voice().glottis.f0_now});
+        if request["scope"].as_bool().unwrap_or(false) {
+            let mut telemetry = chimera::voice::human_voice::VoiceTelemetry::default();
+            let contact = e.voice().body_cover.contact;
+            e.voice_mut().telemetry(&mut telemetry);
+            segment["scope"] = json!({"area":telemetry.glottal_area,"flow":telemetry.glottal_flow,
+                "voicing":telemetry.voicing,"pressure":telemetry.p_lung,"contact":contact});
+        }
         if continuous {
             segment["trace"] = json!(trace);
             segment["fresh"] = json!(fresh);
