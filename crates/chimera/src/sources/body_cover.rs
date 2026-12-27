@@ -22,6 +22,9 @@ pub struct BodyCover {
     last_cross: f64,
     last_x: f64,
     pub phase: f64,
+    posture: [f64; 3],
+    posture_ready: bool,
+    posture_coef: f64,
 }
 impl BodyCover {
     pub fn new(fs: f64) -> Self {
@@ -41,6 +44,9 @@ impl BodyCover {
             last_cross: 0.0,
             last_x: 0.0,
             phase: 0.0,
+            posture: [0.0; 3],
+            posture_ready: false,
+            posture_coef: 1.0 - exp(-1.0 / (0.004 * fs)),
         }
     }
     pub fn reset(&mut self) {
@@ -54,6 +60,22 @@ impl BodyCover {
         self.fault = false;
         self.area = 0.036;
         self.contact = 0.0;
+        self.posture_ready = false;
+    }
+    /// Smooth articulatory posture at the simulation sample rate, independently
+    /// of tissue vibration. Initial posture is snapped before motion begins so
+    /// enabling this does not change the oscillator's initial aerodynamic load.
+    pub fn posture(&mut self, abduction: f64, chink: f64, closure: f64) -> [f64; 3] {
+        let target = [abduction, chink, closure];
+        if !self.posture_ready {
+            self.posture = target;
+            self.posture_ready = true;
+        } else {
+            for i in 0..3 {
+                self.posture[i] += self.posture_coef * (target[i] - self.posture[i]);
+            }
+        }
+        self.posture
     }
     pub fn openings(&self) -> [f64; 3] {
         let gap = 0.036 / 1.4 + (0.5 - self.adduction) * 0.04;

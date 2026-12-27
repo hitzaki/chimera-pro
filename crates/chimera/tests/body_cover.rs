@@ -237,3 +237,23 @@ fn moving_pitch_converges_without_accumulating_glide_error() {
         }
     }
 }
+
+#[test]
+fn physical_glottal_posture_does_not_jump_when_breathiness_changes() {
+    for fs in [16000.0,48000.0,96000.0] {
+        let mut e=physical(4,fs,220.0);
+        // With the folds abducted, this measures posture alone, not vibratory motion.
+        e.set_source(&SourcePatch {voiced:Some(false),breathiness:Some(0.0),..Default::default()});
+        for _ in 0..(fs/128.0) as usize {e.render(&mut [0.0;128]);}
+        let port=e.voice().airway.glottis_port;
+        let before=e.voice().airway.net.port_area[port];
+        e.set_source(&SourcePatch {breathiness:Some(1.0),..Default::default()});
+        e.render(&mut [0.0;1]);
+        let first=e.voice().airway.net.port_area[port];
+        assert!((first-before).abs()<0.004,"posture jumped {} cm² in one output sample at {fs} Hz",first-before);
+        for _ in 0..(fs*0.04/128.0).ceil() as usize {e.render(&mut [0.0;128]);}
+        let after=e.voice().airway.net.port_area[port];
+        assert!(after-before>0.10,"posture must still reach the new opening");
+        assert!(!e.voice().body_cover.fault);
+    }
+}

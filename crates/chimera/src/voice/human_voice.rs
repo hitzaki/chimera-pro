@@ -499,8 +499,12 @@ impl HumanVoice {
                     let physical = self.body_cover.next(dp);
                     // Unvoiced consonants and stops still follow phonetic gestures.
                     let gp = &self.glottis.params;
-                    let openness = clamp(gp.abduction / 0.08, 0.0, 1.0);
-                    a = (physical * (1.0 - openness) + gp.abduction + gp.chink) * (1.0 - 0.98 * gp.closure);
+                    // The physical oscillator supplies tissue motion; posture still
+                    // needs the same audio-rate motor smoothing as the parametric
+                    // port. Raw control-rate areas radiate clicks at each update.
+                    let [abduction,chink,closure] = self.body_cover.posture(gp.abduction,gp.chink,gp.closure);
+                    let openness = clamp(abduction / 0.08, 0.0, 1.0);
+                    a = (physical * (1.0 - openness) + abduction+chink) * (1.0 - 0.98 * closure);
                     self.glottis.f0_now = self.body_cover.measured_f0;
                     self.glottis.voicing = if self.body_cover.measured_f0 > 0.0 && openness < 0.9 { 1.0 } else { 0.0 };
                 }
