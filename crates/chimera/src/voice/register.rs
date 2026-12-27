@@ -90,6 +90,7 @@ impl Default for RegisterState {
 }
 impl RegisterState {
     pub fn update(&mut self, hz: f64, measured: f64, voiced: bool, dt: f64) {
+        let previous_target = self.target;
         self.out_of_range = !(130.0..=650.0).contains(&hz);
         self.target = clamp(hz, 130.0, 650.0);
         let (w, a) = self.controls.targets(self.target);
@@ -97,15 +98,31 @@ impl RegisterState {
         self.weight += sm * (w - self.weight);
         self.adduction += sm * (a - self.adduction);
         if voiced && measured > 60.0 && measured < 1200.0 && self.controls.tension.is_none() {
-            // Slow bounded correction; no phase forcing and no audio resampling.
-            self.correction *= exp(clamp(ln(self.target / measured), -0.7, 0.7) * dt * 6.0);
+            // Stiffness scales with Q and moving mass with 1/Q in BodyCover, so
+            // natural frequency is locally proportional to Q. Estimate the plant's
+            // frequency-per-Q from measured motion, rather than integrating target
+            // error while the requested pitch is already moving through a glide.
+            let observed = self.q * (118.0 + 50.0 * (1.0 - self.weight)) / measured;
+            self.correction *=
+                exp(clamp(ln(observed / self.correction), -0.7, 0.7) * (1.0 - exp(-dt / 0.05)));
             self.correction = clamp(self.correction, 0.5, 2.0);
         }
         let base = 118.0 + 50.0 * (1.0 - self.weight);
+        // Partially compensate the known 15 ms tension actuator lag on a moving target.
+        // This changes tissue tension, never phase or the rendered sample clock.
+        let lead = if dt > 0.0 && previous_target >= 130.0 && self.controls.tension.is_none() {
+            exp(clamp(
+                ln(self.target / previous_target) * 0.0075 / dt,
+                -0.12,
+                0.12,
+            ))
+        } else {
+            1.0
+        };
         let desired = self
             .controls
             .tension
-            .unwrap_or(self.target / base * self.correction);
+            .unwrap_or(self.target / base * self.correction * lead);
         self.q += (1.0 - exp(-dt / 0.015)) * (clamp(desired, 0.5, 6.0) - self.q);
     }
 }

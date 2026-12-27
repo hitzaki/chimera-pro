@@ -1,0 +1,156 @@
+{
+  "baseline_sha256": "bec0a741e733e8a7849bd0e7755e894b44fcac4822d2ddd3433a85bcee249ffd",
+  "candidate_sha256": "ee41b721e98d9cf61b5882ab31bbbc0dd1c341f52005c90647e4b05a31255cad",
+  "profile_sha256": "44be6745458b21359c10fcde9ed2d36ed1a7644be4123bf91bf6a30d5488d1e9",
+  "settling_definition": "Within 25 cents through the rest of the step for at least 60 ms",
+  "note": "Means are controlled-step diagnostics, not naturalness scores. Inspect every row and octave error.",
+  "rows": [
+    {
+      "style": 1,
+      "pressure": 6.876436999944463,
+      "baseline": {
+        "mean_abs_cents_200ms": 106.3903162491975,
+        "mean_abs_cents_400ms": 14.62013115459768,
+        "unsettled_steps": 1,
+        "peak": 0.75
+      },
+      "candidate": {
+        "mean_abs_cents_200ms": 104.21851021929417,
+        "mean_abs_cents_400ms": 9.870915013769748,
+        "unsettled_steps": 0,
+        "peak": 0.75
+      }
+    },
+    {
+      "style": 1,
+      "pressure": 9.0,
+      "baseline": {
+        "mean_abs_cents_200ms": 114.2338413725959,
+        "mean_abs_cents_400ms": 17.3309939748719,
+        "unsettled_steps": 1,
+        "peak": 0.75
+      },
+      "candidate": {
+        "mean_abs_cents_200ms": 107.33379384221837,
+        "mean_abs_cents_400ms": 10.191675357834294,
+        "unsettled_steps": 0,
+        "peak": 0.7500760555267334
+      }
+    },
+    {
+      "style": 2,
+      "pressure": 6.876436999944463,
+      "baseline": {
+        "mean_abs_cents_200ms": 119.17533059827173,
+        "mean_abs_cents_400ms": 16.117350312693244,
+        "unsettled_steps": 0,
+        "peak": 0.75
+      },
+      "candidate": {
+        "mean_abs_cents_200ms": 108.16575862423032,
+        "mean_abs_cents_400ms": 9.420848947382337,
+        "unsettled_steps": 0,
+        "peak": 0.75
+      }
+    },
+    {
+      "style": 2,
+      "pressure": 9.0,
+      "baseline": {
+        "mean_abs_cents_200ms": 113.17391462449918,
+        "mean_abs_cents_400ms": 113.57320727391637,
+        "unsettled_steps": 1,
+        "peak": 0.75
+      },
+      "candidate": {
+        "mean_abs_cents_200ms": 103.5097046923428,
+        "mean_abs_cents_400ms": 108.01982353529833,
+        "unsettled_steps": 1,
+        "peak": 0.7500117421150208
+      }
+    },
+    {
+      "style": 3,
+      "pressure": 6.876436999944463,
+      "baseline": {
+        "mean_abs_cents_200ms": 105.61036428619393,
+        "mean_abs_cents_400ms": 10.809195919494465,
+        "unsettled_steps": 0,
+        "peak": 0.75
+      },
+      "candidate": {
+        "mean_abs_cents_200ms": 102.83158529575819,
+        "mean_abs_cents_400ms": 8.849994003757287,
+        "unsettled_steps": 0,
+        "peak": 0.75
+      }
+    },
+    {
+      "style": 3,
+      "pressure": 9.0,
+      "baseline": {
+        "mean_abs_cents_200ms": 111.17670977279352,
+        "mean_abs_cents_400ms": 12.772114687367461,
+        "unsettled_steps": 0,
+        "peak": 0.7500066757202148
+      },
+      "candidate": {
+        "mean_abs_cents_200ms": 104.81257814144298,
+        "mean_abs_cents_400ms": 9.071730526834273,
+        "unsettled_steps": 0,
+        "peak": 0.7500234842300415
+      }
+    },
+    {
+      "style": 4,
+      "pressure": 6.876436999944463,
+      "baseline": {
+        "mean_abs_cents_200ms": 122.0009521231113,
+        "mean_abs_cents_400ms": 30.424015339914575,
+        "unsettled_steps": 2,
+        "peak": 0.75
+      },
+      "candidate": {
+        "mean_abs_cents_200ms": 102.9727619179705,
+        "mean_abs_cents_400ms": 9.71307557648673,
+        "unsettled_steps": 0,
+        "peak": 0.7500079274177551
+      }
+    },
+    {
+      "style": 4,
+      "pressure": 9.0,
+      "baseline": {
+        "mean_abs_cents_200ms": 128.73850590415046,
+        "mean_abs_cents_400ms": 33.6929401065112,
+        "unsettled_steps": 2,
+        "peak": 0.7500144839286804
+      },
+      "candidate": {
+        "mean_abs_cents_200ms": 106.17627385075245,
+        "mean_abs_cents_400ms": 10.231507635101517,
+        "unsettled_steps": 0,
+        "peak": 0.75
+      }
+    }
+  ],
+  "format": "chimera-pitch-step-evidence",
+  "version": 1,
+  "accepted_change": "50 ms frequency-per-Q estimate with conservative 7.5 ms tension-lag compensation",
+  "limitations": [
+    "Controlled pitch steps are not a naturalness or singer-level benchmark.",
+    "Falsetto-like registration at pressure 9 retains an octave-error condition in both versions.",
+    "The stronger 15 ms compensation was rejected because a late unstable step increased despite improved mean errors.",
+    "Existing static timbre-fit metrics belong to their original engine; one old-profile feature cell changes plausibility screening."
+  ],
+  "default_source_benchmark": {
+    "baseline": [
+      19.3,
+      8.4
+    ],
+    "candidate": [
+      19.4,
+      8.5
+    ]
+  }
+}

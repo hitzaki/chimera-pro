@@ -218,3 +218,22 @@ fn legato_pitch_changes_follow_without_resetting_the_tissue() {
         assert!(cents.abs() < 60.0 && !e.voice().body_cover.fault);
     }
 }
+
+#[test]
+fn moving_pitch_converges_without_accumulating_glide_error() {
+    use chimera::{anatomy::human::BodyMix,phonetics::planner::vowel_artic};
+    for vowel in ["ɑ","i","u"] {
+        let mut e=physical(4,48000.0,220.0);
+        e.set_source(&SourcePatch {glide:Some(0.08),pressure:Some(7.0),drift:Some(0.0),..Default::default()});
+        e.set_artic(&vowel_artic(vowel,BodyMix::MALE).unwrap(),Some(false));
+        for _ in 0..750 {e.render(&mut [0.0;128]);}
+        for hz in [330.0,220.0,440.0,220.0] {
+            e.set_source(&SourcePatch::f0(hz));
+            for _ in 0..150 {e.render(&mut [0.0;128]);}
+            let actual=e.voice().body_cover.measured_f0;
+            let cents=1200.0*(actual/hz).log2();
+            assert!(cents.abs()<25.0,"{vowel} {hz}: {cents} cents at 400 ms");
+            assert!(!e.voice().body_cover.fault);
+        }
+    }
+}
