@@ -7,7 +7,8 @@ import {initChimera} from "../src/wasm/chimera.ts";
 import {compilePerformance,parsePerformance,type PerformanceNote} from "../src/song/performance.ts";
 const [output,beforePath]=process.argv.slice(2);
 if(!output||!beforePath)throw Error("Provide a workspace output directory and a baseline performance.ts module or --release");
-const releaseComparison=beforePath==="--release";
+const closureComparison=beforePath==="--closure";
+const releaseComparison=beforePath==="--release"||closureComparison;
 const dir=resolve(output);await mkdir(dir,{recursive:true});
 const baselinePath=releaseComparison?process.argv[4]:beforePath;
 if(!baselinePath)throw Error("Release comparison also requires the baseline performance.ts module");
@@ -21,7 +22,7 @@ const {baseProfile}=await import("../src/ui/voiceLibraryData.ts");
 const {validateProfile}=await import("../src/ui/voiceProfiles.ts");
 const {singingGestures,useSingingControls}=await import("../src/ui/singingControls.ts");
 const {renderPerformance}=await import("../src/song/renderPerformance.ts");
-const {cleanVowelRelease}=await import("../src/song/release.ts");
+const {cleanSingingRelease}=await import("../src/song/release.ts");
 const base=baseProfile(DEFAULT_SOURCE);
 const reference=validateProfile(JSON.parse(await readFile(new URL("../src/ui/profiles/jay-reference.json",import.meta.url),"utf8")),ARTIC_SPECS);
 const profiles=[{id:"default",data:base,compile:before.compilePerformance},
@@ -30,7 +31,7 @@ const profiles=[{id:"default",data:base,compile:before.compilePerformance},
   {id:"physical",data:reference,compile:compilePerformance}];
 const note=(syllable:string,midi:number|null=57,beats=1,vibrato:number|null=35):PerformanceNote=>({syllable,midi,beats,vibrato,breath:1,style:null});
 const cases=releaseComparison?[
-  {id:"held-vowel",text:"长元音收声：比较最后的漏气；候选同时纠正 ah 发音并协调气息释放",bpm:120,notes:[note("ah",57,3)]},
+  {id:"held-vowel",text:closureComparison?"长元音收声：B 上一版，D 平滑收拢声门；双方已经使用纯元音":"长元音收声：比较最后的漏气；候选同时纠正 ah 发音并协调气息释放",bpm:120,notes:[note("ah",57,3)]},
   {id:"short-vowel",text:"短元音收声：检查是否截断",bpm:120,notes:[note("ah",57,0.5)]},
   {id:"tied-vowel",text:"连续延音收声：保持颤音与前半段音色",bpm:120,notes:[note("ah"),note("-",59),note("-",60)]},
   {id:"nasal-end",text:"man：保留词尾鼻音，去掉额外呼气",bpm:120,notes:[note("man",57,3)]},
@@ -55,7 +56,7 @@ for(const test of cases)for(const choice of profiles){
   const p=parsePerformance(JSON.stringify({format:"chimera-performance",version:1,name:test.id,bpm:test.bpm,notes:test.notes}));
   const baseline=choice.id==="default"||choice.id==="default-physical";
   let plan=choice.compile(p,profile.body,profile.settings.register,t=>releaseComparison&&baseline&&t==="ah"?structuredClone(oldAh):lyricsToSyllables(t,"en"),planSong,35);
-  if(releaseComparison&&!baseline)plan=cleanVowelRelease(plan);
+  if(releaseComparison&&!baseline)plan=cleanSingingRelease(plan);
   plan.gestures=singingGestures(plan.gestures);
   const wave=await renderPerformance(plan,profile),pcm=new DataView(wave);
   let sum=0,peak=0;const count=(wave.byteLength-44)/2;
@@ -68,11 +69,12 @@ for(const test of cases)for(const choice of profiles){
   rows.push({id:test.id,profile:choice.id,text:test.text,file,previewFile,seconds:count/48000,rms,peak,previewGain:gain,
     sha256:createHash("sha256").update(new Uint8Array(wave)).digest("hex"),
     soundEnd:plan.segments.at(-1)?.t1,
-    vibratoGestures:plan.gestures.filter(g=>g.label==="vibrato")});
+    vibratoGestures:plan.gestures.filter(g=>g.label==="vibrato"),
+    releaseGestures:plan.gestures.filter(g=>g.label==="phonation release")});
   console.log(file);
 }
 useSingingControls.getState().reset();
-for(const id of releaseComparison?["fricative-end","stop-end"]:["held-control","new-syllable","explicit-off"]){
+for(const id of releaseComparison?[]:["held-control","new-syllable","explicit-off"]){
   for(const [a,b] of [["default","reference-parametric"],["default-physical","physical"]]){
     if(rows.find(r=>r.id===id&&r.profile===a)!.sha256!==rows.find(r=>r.id===id&&r.profile===b)!.sha256)
       throw Error(`Unchanged control audio differs: ${id} ${a}`);
@@ -80,7 +82,8 @@ for(const id of releaseComparison?["fricative-end","stop-end"]:["held-control","
 }
 await writeFile(resolve(dir,"manifest.json"),JSON.stringify({format:"chimera-singing-quality-bench",version:1,
   wasmSha256:createHash("sha256").update(wasm).digest("hex"),baselineCompilerSha256:createHash("sha256").update(await readFile(baselinePath)).digest("hex"),
-  description:releaseComparison?"Same engine; compare old ah fallback (includes h) against the explicit sustained exercise vowel with coordinated breath release. Other words use the loaded dictionary. No listening verdict assumed.":"Basic sustained-vowel and scale exercises; before/after melisma vibrato continuity. No naturalness verdict assumed.",
-  voiceNames:releaseComparison?{default:"默认参数化声源 · 原 ah（含 h）","reference-parametric":"默认参数化声源 · 纯元音与协调收声",
+  description:closureComparison?"Same engine, vowel, voice and vibrato; compare previous pressure-release plans against smooth final fold closure. No listening verdict assumed.":releaseComparison?"Same engine; compare old ah fallback (includes h) against the explicit sustained exercise vowel with coordinated breath release. Other words use the loaded dictionary. No listening verdict assumed.":"Basic sustained-vowel and scale exercises; before/after melisma vibrato continuity. No naturalness verdict assumed.",
+  voiceNames:closureComparison?{default:"默认参数化声源 · 上一版 D","reference-parametric":"默认参数化声源 · 本轮声门闭合",
+    "default-physical":"参考物理声源 · 上一版",physical:"参考物理声源 · 本轮声门闭合"}:releaseComparison?{default:"默认参数化声源 · 原 ah（含 h）","reference-parametric":"默认参数化声源 · 纯元音与协调收声",
     "default-physical":"参考物理声源 · 原 ah（含 h）",physical:"参考物理声源 · 纯元音与协调收声"}:{default:"默认参数化声源 · 修复前","reference-parametric":"默认参数化声源 · 延音颤音连续",
     "default-physical":"参考物理声源 · 修复前",physical:"参考物理声源 · 延音颤音连续"},rows},null,2));
