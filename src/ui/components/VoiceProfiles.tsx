@@ -1,19 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { ARTIC_SPECS, DEFAULT_SOURCE } from "../../wasm/engine.ts";
 import { parseVoiceDocument, type Timbre, type SingingHabit } from "../voiceLibraryData.ts";
 import { useVoiceLibrary, captureVoice, selectedTone, selectedHabit, savePart, importParts, restorePart, deletePart } from "../voiceLibrary.ts";
 
 /** Management is secondary; applying a preset lives in the top-left picker. */
-export function VoiceProfiles({zh,locked,kind}:{zh:boolean;locked:boolean;kind:"tone"|"habit"}) {
+export function VoiceProfiles({zh,locked,kind,newEntry=false}:{zh:boolean;locked:boolean;kind:"tone"|"habit";newEntry?:boolean}) {
   const label=(cn:string,en:string)=>zh?cn:en,s=useVoiceLibrary();
   const data=kind==="tone"?selectedTone():selectedHabit(),id=kind==="tone"?s.toneId:s.habitId;
   const custom=(kind==="tone"?s.tones:s.habits).some(e=>e.id===id);
-  const [name,setName]=useState(data.name),[notes,setNotes]=useState(data.notes);
+  const saved=useRef(false);
+  const [name,setName]=useState(newEntry?"":data.name),[notes,setNotes]=useState(data.notes);
   const [json,setJson]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
-  useEffect(()=>{setName(data.name);setNotes(data.notes);setNotice("");},[id,data.name,data.notes]);
+  useEffect(()=>{if(!newEntry||saved.current){setName(data.name);setNotes(data.notes);setNotice("");}},[id,data.name,data.notes,newEntry]);
   const run=(fn:()=>void)=>{try{fn();setError("");}catch(e){setError(String(e instanceof Error?e.message:e));}};
   const title=label(kind==="tone"?"音色":"习惯",kind==="tone"?"voice":"habits");
-  const save=(update:boolean)=>run(()=>{savePart(kind,name,notes,update);setNotice(label("已保存，可在左上角直接选择。","Saved. Available in the top-left selector."));});
+  const save=(update:boolean)=>run(()=>{saved.current=true;savePart(kind,name,notes,update);setNotice(label("已保存，可在左上角直接选择。","Saved. Available in the top-left selector."));});
   const exported=():Timbre|SingingHabit=>{
     const current=captureVoice(),value=kind==="tone"?current.tone:current.habit;
     return {...value,name:name.trim()||data.name,notes};

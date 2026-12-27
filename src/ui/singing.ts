@@ -18,6 +18,7 @@ import { singingGestures } from "./singingControls.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { compilePerformance, type Performance } from "../song/performance.ts";
 import { useSingingControls } from "./singingControls.ts";
+import { songVibrato, useSongAdjustments, applySong } from "./songAdjustments.ts";
 import { nearestBody, type BodyMix } from "./body.ts";
 import { isLatin, TUNES } from "../song/tunes.ts";
 import { fitSong, la } from "../song/fit.ts";
@@ -145,7 +146,7 @@ export const useSing = create<SingState>((set, get) => ({
   setVibrato: (cents) => {
     set({ vibrato: cents });
     if (inPlugin) setParam("vibrato", cents);
-    else engine.setSungVibrato(cents);
+    else if(get().playing!=="performance")engine.setSungVibrato(songVibrato(cents));
   },
   setTune: (id) => {
     const song = TUNES.find((t) => t.id === id);
@@ -279,7 +280,7 @@ function startNote(syl: Syllable, midi: number, velocity: number, body: BodyMix,
     engine.release(from.tag + 1);
     from.note.t1 = t;
   }
-  const gs: Gesture[] = planNoteOn(syl, midi, { body, vibrato: useSing.getState().vibrato, tag, legatoFrom: from ? { syl: from.syl, midi: from.midi } : undefined });
+  const gs: Gesture[] = planNoteOn(syl, midi, { body, vibrato: inPlugin?useSing.getState().vibrato:songVibrato(useSing.getState().vibrato), tag, legatoFrom: from ? { syl: from.syl, midi: from.midi } : undefined });
   const breath = breathFor(velocity);
   for (const g of gs) if (g.targets.breath !== undefined) g.targets = { ...g.targets, breath: g.targets.breath * breath };
   engine.scheduleGestures(singingGestures(gs));
@@ -291,7 +292,7 @@ function glide(midi: number, text: string): void {
   const s = sounding!;
   const t = now();
   engine.release(s.tag + 1);
-  engine.scheduleGestures(singingGestures(planMelisma(midi, { vibrato: useSing.getState().vibrato, tag: s.tag })));
+  engine.scheduleGestures(singingGestures(planMelisma(midi, { vibrato: inPlugin?useSing.getState().vibrato:songVibrato(useSing.getState().vibrato), tag: s.tag })));
   s.note.t1 = t;
   s.midi = midi;
   s.note = addNote(midi, t, text);
@@ -426,6 +427,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   const tune = TUNES.find((t) => t.id === id);
   if (!tune) return false;
   stopSinging();
+  if(!inPlugin)useSongAdjustments.getState().select(`tune:${id}`);
   const token = demoToken;
   await ready?.();
   // Turkish reads by rule: no English dictionary to wait for
@@ -453,7 +455,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   if (!notes.length) return false;
   const bpm = tune.bpm * st.tempo;
   const t0 = 0.35;
-  const plan = planSong(notes, { body, bpm, t0, vibrato: st.vibrato });
+  const plan = planSong(notes, { body, bpm, t0, vibrato: inPlugin?st.vibrato:songVibrato(st.vibrato) });
   hooks.onStart?.();
   const beat = 60 / bpm;
   let t = t0;
@@ -474,13 +476,17 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
 /** User-authored notes with explicit rests and per-note dynamics, vibrato and register intent. */
 export async function playPerformance(performance:Performance,body:BodyMix,ready?:()=>Promise<void>):Promise<boolean> {
   stopSinging();const token=demoToken;
+  useSongAdjustments.getState().select(`performance:${performance.name}`);
   await ready?.();
   if(useSing.getState().lang==="en")await g2p.load().catch(()=>{});
   if(performance.notes.some(n=>hasHan(n.syllable)))await zh.load().catch(()=>{});
   if(token!==demoToken)return false;
   const st=useSing.getState();
-  const plan=compilePerformance(performance,body,useSingingControls.getState().register,
-    text=>lyricsToSyllables(text,st.lang,st.dialect),planSong);
+  const personal=useSingingControls.getState(),adjustment=useSongAdjustments.getState().value;
+  const effective=applySong({format:"chimera-voice",version:1,name:"Performance",notes:"",body,
+    settings:{register:personal.register,controls:personal.controls,structure:personal.structure,macros:personal.macros,vibratoDelay:personal.vibratoDelay,vibratoFade:personal.vibratoFade},vibrato:st.vibrato},adjustment);
+  const plan=compilePerformance(performance,body,effective.settings.register,
+    text=>lyricsToSyllables(text,st.lang,st.dialect),planSong,effective.vibrato);
   const id=engine.schedule({...plan,gestures:singingGestures(plan.gestures)});
   const voiced=plan.rows.map(i=>performance.notes[i]);
   const parent:number[]=[];
@@ -535,6 +541,11 @@ export function stopSinging(): void {
   tails.length = 0;
   exhalesLive = false;
   keys = [];
+}
+
+/** Fixed vowel preview, independent of the user's lyrics/tune. No musical passage is copied. */
+export function startVoicePreview(body:BodyMix):void {
+  stopSinging();startNote(AH,57,96,body,"ah");
 }
 
 export { TUNES };

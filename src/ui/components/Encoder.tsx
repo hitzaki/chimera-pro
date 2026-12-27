@@ -143,6 +143,9 @@ function readoutRoom(format: EncoderSpec["format"], at: (pos: number) => number)
   for (let i = 0; i <= 96; i++) {
     const f = format(at(i / 96));
     values.add(f.value.replace(/\d/g, "0"));
+    // The line font's kerning can make e.g. "100" slightly wider than "000".
+    // A hidden extra digit reserves a stable box without hundreds of per-value DOM nodes.
+    if(/\d/.test(f.value))values.add(f.value.replace(/\d/g,"0")+"0");
     if (f.unit) units.add(f.unit.replace(/\d/g, "0"));
   }
   return { values: [...values], units: [...units] };

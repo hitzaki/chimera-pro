@@ -12,6 +12,8 @@ import { PerformanceEditor } from "./PerformanceEditor.tsx";
 import { BodyPad } from "./BodyPad.tsx";
 import { PRESETS, presetOf } from "../body.ts";
 import { useVoiceLibrary } from "../voiceLibrary.ts";
+import { applySong, useSongAdjustments, songVibrato, activeSong } from "../songAdjustments.ts";
+import { SongControls } from "./SongControls.tsx";
 
 const sourceSpecs = [
   ["开放比例", "Open quotient", 0.25, 0.98, 0.6, ""],
@@ -29,17 +31,23 @@ const organNames = ["下颌", "舌体前后", "舌体上下", "舌尖前后", "�
 const organUnits = ["cm", "cm", "cm", "cm", "cm", "", "cm", "cm", "cm", "", "", "cm²", "cm", "", "", "", ""];
 
 /** Scoped to the browser Sing panel. Leaving it removes every experimental control. */
-function useSingingSession() {
+function useSingingSession(active:boolean) {
   useEffect(() => {
+    if(!active)return;
     let base = { ...useStore.getState().source };
     let shapeKey = "";
     let currentBody = useStore.getState().body;
     let currentRate = engine.sampleRate;
     let currentContext = engine.ctx;
     const apply = () => {
-      const state = useSingingControls.getState();
+      const person = useSingingControls.getState();
+      const state = applySong({format:"chimera-voice",version:1,name:"Live",notes:"",body:useStore.getState().body,
+        settings:{register:person.register,controls:person.controls,structure:person.structure,macros:{...base,...person.macros},vibratoDelay:person.vibratoDelay,vibratoFade:person.vibratoFade},vibrato:useSing.getState().vibrato},activeSong()).settings;
       engine.setSinging({ ...state.controls, enabled: true });
-      engine.setRegister(state.register);
+      if(useSing.getState().playing!=="performance"){
+        engine.setRegister(state.register);
+        engine.setSungVibrato(songVibrato(useSing.getState().vibrato));
+      }
       engine.setSource({ ...base, ...state.macros });
       const body = useStore.getState().body;
       if (body !== currentBody || engine.sampleRate !== currentRate || engine.ctx !== currentContext) {
@@ -53,6 +61,8 @@ function useSingingSession() {
       }
     };
     const unsubscribe = useSingingControls.subscribe(apply);
+    const songChanged=useSongAdjustments.subscribe(apply);
+    const performanceChanged=useSing.subscribe((next,previous)=>{if(next.playing!==previous.playing)apply();});
     const ready = engine.onReady(apply);
     const started = useStore.subscribe((next, previous) => {
       if (next.source !== previous.source) base = { ...next.source };
@@ -60,17 +70,17 @@ function useSingingSession() {
     });
     apply();
     return () => {
-      unsubscribe(); ready(); started();
+      unsubscribe(); songChanged(); performanceChanged(); ready(); started();
       engine.setSinging(emptySinging());
       engine.setRegister(defaultRegister());
       if (shapeKey !== "1,1,1,1") engine.setSingingStructure(normalStructure());
       engine.setSource(base);
     };
-  }, []);
+  }, [active]);
 }
 
-export function SingingControlsPanel() {
-  useSingingSession();
+export function SingingControlsPanel({area="song",newEntry=false}:{area?:"song"|"tone"|"habit";newEntry?:boolean}={}) {
+  useSingingSession(area==="song");
   const zh = useLocale() === "zh-CN";
   const s = useSingingControls();
   const switching = useVoiceLibrary(v=>v.busy);
@@ -87,13 +97,14 @@ export function SingingControlsPanel() {
   const [registerState,setRegisterState]=useState<RegisterTelemetry | null>(null);
   const [tail,setTail]=useState(false);
   useEffect(() => {
+    if(area==="song")return;
     const id = setInterval(() => {
       setEffective(engine.latest?.singing?.source ?? null);
       setRegisterState(engine.latest?.register??null);
       setTail((engine.latest?.t?.gate??0)>0.01);
     }, 150);
     return () => clearInterval(id);
-  }, []);
+  }, [area]);
   const busy = !!playing || held || starting || switching;
   const label = (cn: string, en: string) => zh ? cn : en;
   const physical=s.register.physical;
@@ -126,11 +137,10 @@ export function SingingControlsPanel() {
     {...pages[0],encoders:pages[0].encoders.slice(1)}, {...pages[1],encoders:pages[1].encoders.slice(0,2)}];
   const habitPages:EncoderPage[]=[{name:label("气息与音准","Breath / pitch"),encoders:[pages[0].encoders[0],pages[1].encoders[2]]},pages[2],pages[3]];
   return <div className="singing-controls">
-    <PerformanceEditor zh={zh} locked={busy||tail}/>
-    <EncoderPages label={label("曲调设置","Tune settings")} pages={[pages[4]]}/>
-    <details className="singing-section singing-editor"><summary>{label("编辑音色 · 身体 / 组织 / 声音质感", "Edit voice · body / tissue / tone")}</summary>
-    <p>{label("音色保存基础身体、声道、组织和声音质感；演唱习惯在下方独立编辑。", "Voices keep body, tract, tissue and tone. Singing habits are edited separately below.")}</p>
-    <VoiceProfiles zh={zh} locked={busy||tail} kind="tone"/>
+    {area==="song"&&<SongControls zh={zh} locked={busy||tail}/>}
+    {area==="tone"&&<details className="singing-section singing-editor" open><summary>{label("编辑音色 · 身体 / 组织 / 声音质感", "Edit voice · body / tissue / tone")}</summary>
+    <p>{label("音色保存基础身体、声道、组织和声音质感；演唱习惯通过左上角菜单独立编辑。", "Voices keep body, tract, tissue and tone. Edit singing habits separately from the top-left menu.")}</p>
+    <VoiceProfiles zh={zh} locked={busy||tail} kind="tone" newEntry={newEntry}/>
     <details className="singing-section"><summary>{label("基础体型", "Base body")}</summary>
       <label>{label("体型", "Body")}<select aria-label={label("基础体型", "Base body")} disabled={busy||tail} value={presetOf(body)??"custom"} onChange={e=>useStore.getState().setBody(PRESETS[e.target.value as keyof typeof PRESETS])}>
         <option value="custom" disabled>{label("混合体型","Blended body")}</option><option value="male">{label("男性","Male")}</option><option value="female">{label("女性","Female")}</option><option value="child">{label("儿童","Child")}</option>
@@ -151,6 +161,7 @@ export function SingingControlsPanel() {
         </div>
         {registerState&&<div className="register-status" role="status">
           {label("目标 / 实测", "Target / measured")} {registerState.target.toFixed(1)} / {registerState.measured.toFixed(1)} Hz · {label("闭合比例", "Contact fraction")} {(registerState.contact*100).toFixed(0)}% · Q {registerState.tension.toFixed(2)}
+          <p>{label("实际覆盖层重量 / 内收", "Effective cover weight / adduction")} {registerState.weight.toFixed(2)} / {registerState.adduction.toFixed(2)} · {label("组织参数是简化控制量，不是解剖测量。", "Tissue controls are model quantities, not anatomical measurements.")}</p>
           {registerState.outOfRange&&<p>{label("目标音高超出实验范围，物理模型已限制在 130–650 Hz。", "Requested pitch is outside the experimental range; the physical model is limited to 130–650 Hz.")}</p>}
           {registerState.fault&&<p role="alert">{label("物理模型已保护性静音。停止后切回原模型再重新启用。", "Physical source muted after a numerical fault. Stop, switch to the original source, then re-enable.")}</p>}
         </div>}
@@ -177,17 +188,17 @@ export function SingingControlsPanel() {
     </details>
     <details className="singing-section"><summary>{label("身体结构 · 停播后应用", "Anatomy · apply while stopped")}</summary>
       <p>{label("相对当前体型的倍率，范围 85%–115%。这些是简化几何控制，不是声带组织的真实质量或厚度。", "Ratios relative to the current body, 85–115%. These are simplified geometry controls, not tissue mass or thickness.")}</p>
-      <fieldset disabled={busy}><div className="singing-parameter-grid">{[label("整体尺寸", "Overall size"), label("咽部比例", "Pharynx ratio"), label("舌体半径", "Tongue radius"), label("最大唇宽", "Maximum lip width")].map((name, i) => <Encoder key={i} slot={i} label={name} value={draft[i]} min={0.85} max={1.15} onChange={(value) => setDraft((previous) => previous.map((v, j) => j === i ? value : v) as StructureRatios)} format={(v) => ({ value: String(Math.round(v * 100)), unit: "%" })} />)}</div>
-      <button type="button" className="chip" onClick={() => { if (!useSing.getState().playing && useStore.getState().heldNotes.length === 0) { stopSinging(); s.edit({ structure: [...draft] as StructureRatios }); } }}>{label("应用结构", "Apply anatomy")}</button></fieldset>
-      {busy && <p role="status">{label("请先停止演唱并松开所有琴键。", "Stop singing and release all keys first.")}</p>}
+      <fieldset disabled={busy||tail}><div className="singing-parameter-grid">{[label("整体尺寸", "Overall size"), label("咽部比例", "Pharynx ratio"), label("舌体半径", "Tongue radius"), label("最大唇宽", "Maximum lip width")].map((name, i) => <Encoder key={i} slot={i} label={name} value={draft[i]} min={0.85} max={1.15} onChange={(value) => setDraft((previous) => previous.map((v, j) => j === i ? value : v) as StructureRatios)} format={(v) => ({ value: String(Math.round(v * 100)), unit: "%" })} />)}</div>
+      <button type="button" className="chip" onClick={() => { if (!useSing.getState().playing && useStore.getState().heldNotes.length === 0 && (engine.latest?.t.gate??0)<=.01) { stopSinging(); s.edit({ structure: [...draft] as StructureRatios }); } }}>{label("应用结构", "Apply anatomy")}</button></fieldset>
+      {(busy||tail) && <p role="status">{label("请先停止演唱或试听，松开所有琴键并等待尾音。", "Stop singing or preview, release keys and wait for the tail.")}</p>}
     </details>
     {!physical&&<details className="singing-section"><summary>{label("引擎实际声门参数", "Effective engine source parameters")}</summary>
       {effective ? <dl className="singing-diagnostics">{sourceSpecs.map(([cn, en, , , , unit], i) => <div key={en}><dt>{label(cn, en)}</dt><dd>{effective[i].toFixed(4)} {unit}</dd></div>)}</dl> : <p>{label("按住琴键发声后显示引擎实时读数。", "Hold a key to start audio and display live engine values.")}</p>}
     </details>}
-    </details>
-    <details className="singing-section singing-editor"><summary>{label("编辑演唱习惯 · 颤音 / 起收音 / 唱法", "Edit singing habits · vibrato / phrasing / registration")}</summary>
+    </details>}
+    {area==="habit"&&<details className="singing-section singing-editor" open><summary>{label("编辑演唱习惯 · 颤音 / 起收音 / 唱法", "Edit singing habits · vibrato / phrasing / registration")}</summary>
       <p>{label("习惯提供默认表现，不改变身体与组织；编排中具体音符的唱法和颤音优先。周杰伦参考的推荐习惯沿用工程设置，尚未从录音拟合。", "Habits provide defaults without changing body or tissue. Per-note registration and vibrato override them. The Jay reference recommendation uses engineering settings, not fitted singing habits.")}</p>
-      <VoiceProfiles zh={zh} locked={busy||tail} kind="habit"/>
+      <VoiceProfiles zh={zh} locked={busy||tail} kind="habit" newEntry={newEntry}/>
       <EncoderPages label={label("习惯参数", "Habit controls")} pages={habitPages}/>
       {physical&&<details className="singing-section"><summary>{label("默认唱法与张力", "Default registration and tension")}</summary>
         <label>{label("唱法取向", "Registration intent")}<select aria-label={label("唱法取向", "Registration intent")} value={s.register.style} onChange={e=>editRegister({style:Number(e.target.value)})}>
@@ -198,6 +209,6 @@ export function SingingControlsPanel() {
         {s.register.tension!==null&&<Encoder slot={1} label={label("张力倍率", "Tension ratio")} value={s.register.tension} min={0.5} max={6} onChange={tension=>editRegister({tension})} format={number("×")}/>}
       </details>}
     <p className="singing-note">{label("颤音延迟与渐入在下一个音符或重新开始演唱时应用。原模型的高级声门覆盖仍保留，仅在原模型下生效。", "Vibrato delay and fade apply to the next note or restarted song. Advanced parametric overrides are retained and apply only to the original source.")}</p>
-    </details>
+    </details>}
   </div>;
 }

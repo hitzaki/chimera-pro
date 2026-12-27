@@ -50,7 +50,8 @@ export const articulatorSlots: SlotsFn = (m, a, f, formants) => [
   f.velumPort > 0.02 ? { label: "Soft palate", value: f.velumPort.toFixed(2), unit: "cm²", color: V.white } : { label: "Soft palate", value: "Shut", color: V.white },
 ];
 
-export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormants?: boolean; overlay?: OverlayFn }) {
+export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormants?: boolean; overlay?: OverlayFn; previewArtic?:HumanArtic; readOnly?:boolean }) {
+  const previewRef=useRef(props.previewArtic);previewRef.current=props.previewArtic;
   const overlayRef = useRef<OverlayFn | undefined>(props.overlay);
   overlayRef.current = props.overlay;
   const formantsRef = useRef(props.showFormants ?? true);
@@ -65,7 +66,7 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
   const mode = useStore((s) => s.mode);
   /** In the plugin, posture edits apply only in Play: keep the face read-only in Sing, Speak and
    *  Beatbox so drags can't silently rewrite Play's host parameters or DAW automation lanes. */
-  const interactive = !inPlugin || mode === "play";
+  const interactive = !props.readOnly && !props.previewArtic && (!inPlugin || mode === "play");
   const interactiveRef = useRef(interactive);
   interactiveRef.current = interactive;
   const [hover, setHover] = useState<HandleId | null>(null);
@@ -111,8 +112,8 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
       last = now;
       if (Math.min(2, window.devicePixelRatio || 1) !== dpr) fit();
       const st = useStore.getState();
-      const tele = engine.latest && sameBody(engine.latest.body, st.body) ? engine.latest : null;
-      const a = tele ? VoiceModel.articFromArray(tele.t.artic) : st.artic;
+      const tele = !previewRef.current && engine.latest && sameBody(engine.latest.body, st.body) ? engine.latest : null;
+      const a = previewRef.current??(tele ? VoiceModel.articFromArray(tele.t.artic) : st.artic);
       r.face.update(tele, elapsed);
       const m = model.current;
       if (m && w > 0 && h > 0) {

@@ -1,4 +1,4 @@
-import { t } from "../i18n.ts";
+import { t,useLocale } from "../i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 import { useStore } from "../store.ts";
@@ -271,6 +271,7 @@ function SingActions() {
 
 /** Sing mode's right column: the song button, the pitch roll, the lyrics, the spectrum with the ring, the song voice, the keys. */
 export function SingRight() {
+  const zh=useLocale()==="zh-CN";
   // the pronouncing dictionary for the lyrics: here rather than on the mode switch, since the app
   // opens on Sing without one
   useEffect(ensureDictionary, []);
@@ -289,7 +290,7 @@ export function SingRight() {
       <Screen watch className="s-spec" title={t("Spectrum")} sub={ring ? "Ring on" : ""}>
         <SpectrumView ring={ring} />
       </Screen>
-      <Screen className="s-voice" title={t("Voice")}>
+      <Screen className="s-voice" title={inPlugin?t("Voice"):zh?"本歌曲演唱":"Song performance"}>
         <SongControls />
       </Screen>
       <Screen className="s-keys" title={t("Keys")} sub={next ? `Next: ${next}` : ""} tools={<MidiButton />}>

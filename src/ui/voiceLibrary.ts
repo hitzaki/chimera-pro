@@ -45,7 +45,7 @@ function install(tone:Timbre,habit:SingingHabit,rebuild:boolean){
   useSing.getState().setVibrato(p.vibrato);
 }
 /** Stop score, held notes and tails before any airway rebuild; never silently restart a song. */
-async function quiet(){
+export async function stopForVoiceEditor(){
   stopSinging();useStore.setState({heldNotes:[]});useStore.getState().setHold(false);engine.gate(0);
   const deadline=Date.now()+5000;
   while(engine.ctx?.state==="running"&&(engine.latest?.t.gate??0)>0.01){
@@ -56,7 +56,7 @@ async function quiet(){
 async function change(action:()=>void){
   if(useVoiceLibrary.getState().busy)return;
   useVoiceLibrary.setState({busy:true,error:"",notice:""});
-  try{await quiet();if(useStore.getState().mode!=="sing")return;action();useVoiceLibrary.setState({notice:"applied"});}
+  try{await stopForVoiceEditor();if(useStore.getState().mode!=="sing")return;action();useVoiceLibrary.setState({notice:"applied"});}
   catch(e){useVoiceLibrary.setState({error:String(e instanceof Error?e.message:e)});}
   finally{useVoiceLibrary.setState({busy:false});}
 }
