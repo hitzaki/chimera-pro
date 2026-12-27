@@ -1,0 +1,42 @@
+{
+  "format": "chimera-acoustic-fit-evidence",
+  "version": 1,
+  "settings_sha256": "8243c25b61bbf7be8f5500e1791ffb40c2cdf5be2fe578e91e838a231cac3bf5",
+  "fit": {
+    "selection": "minimum training acoustic loss with training embedding >= baseline, coordinated physical model",
+    "embedding_margin": 0.01,
+    "baseline_train_loss": 0.5019971894228707,
+    "selected_train_loss": 0.3417590343597649,
+    "baseline_train_cosine": 0.7520647048950195,
+    "selected_train_cosine": 0.7638750076293945,
+    "baseline_validation_loss": 0.4346655605832113,
+    "selected_validation_loss": 0.2780603513409518,
+    "baseline_validation_cosine": 0.7043544054031372,
+    "selected_validation_cosine": 0.7093402147293091,
+    "evaluations": 65
+  },
+  "alternative_separator": {
+    "train": {
+      "baseline_loss": 0.4966864923774262,
+      "selected_loss": 0.33569032902045914,
+      "cells": 10
+    },
+    "validation": {
+      "baseline_loss": 0.4325682813876337,
+      "selected_loss": 0.2634559415489195,
+      "cells": 6
+    }
+  },
+  "models": {
+    "demucs": "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4",
+    "mdx-fixed": "ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b"
+  },
+  "limitations": [
+    "All input tracks are user-supplied processed music, not studio dry vocals.",
+    "The vowel classes are inferred acoustic clusters, not a verified transcription.",
+    "The comparison uses fixed isolated vowels, not the reference melody or lyrics.",
+    "Embedding cosines are diagnostics on a different domain, not identity probabilities.",
+    "No listening judgement was available; this is a measured model approximation.",
+    "Validation was repeated during engineering; this is not a blind benchmark."
+  ]
+}

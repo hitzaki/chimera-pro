@@ -5,10 +5,11 @@ import { parseProfile,validateProfile,readProfiles,writeProfiles,PROFILE_STORAGE
 import jayReference from "../src/ui/profiles/jay-reference.json";
 await initEngine();
 const {ARTIC_SPECS,DEFAULT_SOURCE}=await import("../src/wasm/engine.ts");
-test("reference draft satisfies the profile contract and labels its uncertainty",()=>{
+test("acoustically fitted reference satisfies the contract and keeps the coordinated physical source",()=>{
   const p=validateProfile(jayReference,ARTIC_SPECS);
-  expect(p.name).toContain("待听评");expect(p.notes).toContain("工程假设");
+  expect(p.name).toContain("声学拟合");expect(p.notes).toContain("模型估计");
   expect(p.settings.register.physical).toBe(true);
+  expect(p.settings.register.style).toBe(4);
 });
 function profile(){return {format:"chimera-voice",version:1,name:"我的音色",notes:"组织实验",body:{female:0.2,child:0},settings:{register:defaultRegister(),controls:emptySinging(),structure:normalStructure(),macros:{...DEFAULT_SOURCE},vibratoDelay:0.2,vibratoFade:0.3},vibrato:35};}
 test("voice profile exchange preserves independent automatic and manual parameters",()=>{

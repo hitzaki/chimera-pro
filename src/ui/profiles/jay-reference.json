@@ -1,14 +1,56 @@
 {
   "format": "chimera-voice",
   "version": 1,
-  "name": "周杰伦参考 · 待听评",
-  "notes": "实验调音起点，不是克隆、真人生理参数或已匹配音色。公开访谈支持其重视乐器化的声音与个人咬字风格；不能由此推断鼻腔开放、声带质量或张力。本档案的全部数值都是工程假设，未经真人音频拟合与听评。先使用自创元音/音阶，A/B 调整气声、明暗、滑音和口型。资料：https://www.rfa.org/mandarin/yataibaodao/zhou_jielun-20071226.html ；https://ent.sina.com.cn/x/2006-10-17/ba1288356.shtml 。没有抓取歌曲、视频音轨或歌词。",
-  "body": {"female": 0, "child": 0},
+  "name": "周杰伦参考 · 声学拟合 v1",
+  "notes": "基于用户提供的三份本地视频，使用 Demucs/UVR-MDX 分离人声，Praat、CREPE、pYIN、WORLD 交叉分析，并用原生 CHIMERA 固定元音反向搜索。前两份用于参数搜索，第三份仅作反复工程验证；本轮不是盲测。保留物理声源与混声协调，声学误差和 Resemblyzer 诊断均通过；这些指标不是身份概率或听感相似度。参数是模型估计，不是真人器官实测。未进行人工听评，不能保证原唱身份、未变调或完全复刻。颤音、起收音和滑音沿用原工程设置，本轮未拟合这些时序。完整依据见 docs/jay-acoustic-fit.md。",
+  "body": {
+    "female": 0,
+    "child": 0
+  },
   "settings": {
-    "register": {"physical": true, "style": 4, "weight": 1, "adduction": 0.5, "damping": 1, "transition": 0.12, "tension": null},
-    "controls": {"enabled": false, "source": {}, "offsets": {"jaw": -0.08, "lipAp": -0.03}, "attack": 0.04, "release": 0.12, "onsetBreath": 0.12, "glide": 0.08},
-    "structure": [1, 1, 1, 1],
-    "macros": {"f0": 220, "glide": 0.08, "pressure": 7.2, "breathiness": 0.2, "tension": 0.5, "fry": 0, "roughness": 0.1, "vibratoDepth": 0, "vibratoRate": 5.5, "drift": 5, "voiced": true, "brightness": 0.25},
+    "register": {
+      "physical": true,
+      "style": 4,
+      "weight": 1,
+      "adduction": 0.5,
+      "damping": 1.073941886030001,
+      "transition": 0.12,
+      "tension": null
+    },
+    "controls": {
+      "enabled": false,
+      "source": {},
+      "offsets": {
+        "jaw": -0.013766118989052032,
+        "lipAp": -0.03,
+        "larynx": 0.06475668970055505,
+        "epilarynx": -0.045676341039287596
+      },
+      "attack": 0.04,
+      "release": 0.12,
+      "onsetBreath": 0.12,
+      "glide": 0.08
+    },
+    "structure": [
+      1.0119637880819132,
+      1.1,
+      1,
+      1
+    ],
+    "macros": {
+      "f0": 220,
+      "glide": 0.08,
+      "pressure": 6.876436999944463,
+      "breathiness": 0.30688225158784044,
+      "tension": 0.5,
+      "fry": 0,
+      "roughness": 0.1,
+      "vibratoDepth": 0,
+      "vibratoRate": 5.5,
+      "drift": 5,
+      "voiced": true,
+      "brightness": 0.25
+    },
     "vibratoDelay": 0.35,
     "vibratoFade": 0.4
   },
