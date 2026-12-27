@@ -2979,3 +2979,19 @@ unchanged for both source configurations. 199 web tests, typecheck and build pas
 failure remains the limitation of the full test command. Quantitative windows and local evidence
 are in docs/singing-quality-roadmap.md; neither subjective improvement nor full-song acceptance
 is inferred from those numbers. The candidate remains available for user listening.
+
+## Fork: B/D-only listening and a lighter final voiceless stop
+
+The user still finds cat strange and requests removal of A/C. Comparison pages now retain only
+the B/D players and labels, including rating/export behavior; legacy audio is preserved. The test
+explicitly checks profile identities, labels and 14 exported entries. This UI change is separate
+from the audio refinement.
+
+For final p/t/k, pressure now begins falling during the held oral closure, rather than staying
+near sung drive until its release. Oral closure, aspiration hold and fold-closure gestures remain.
+The 5326 B matches the previous D in all seven cases; six complete control WAVs are unchanged.
+Cat's release-window RMS changes from 0.02276 to 0.00966 (-7.44 dB), with an audible-signal guard
+that prevents deleting the release. The first audio difference is inside final t, not its vowel.
+This is a candidate for listening, not proof of naturalness or a full-goal pass. 200 web tests,
+typecheck and build pass; full test still fails at the existing plugin link. Details, limits and
+evidence paths are in docs/singing-quality-roadmap.md.
