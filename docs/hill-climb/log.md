@@ -2897,3 +2897,14 @@ mixed: the common-word sentence improves, while the fricative/nasal sentence and
 No global naturalness improvement is claimed. Source waveforms and RMS-matched listening examples,
 the failed reproduction, user feedback, and benchmarks are under workspace `.cache/singing-quality`.
 Remaining work: excitation timbre, vowel/consonant clarity, octave errors, and actual listening acceptance.
+
+## Fork: analytic aerodynamic integration (rejected)
+
+At baseline 667ea03, replaced two-point surface quadrature with analytic Bernoulli pressure
+integrals and a near-equal-height series. Independent dense integration passed 21 configurations
+at absolute error below 2e-9; all nine body-cover tests passed. However, the extra area peaks
+persisted across nine sustained-vowel probes, and high-pressure falsetto unsettled pitch steps
+increased from 2/12 to 3/12. Other conditions mostly changed little. The runtime change was
+reverted rather than weakening the tests or reporting numerical accuracy as naturalness.
+Evidence and limitations: docs/aerodynamic-integral-experiment.md and workspace
+.cache/singing-quality/aero-integral. No listening-success claim; natural singing remains open.
