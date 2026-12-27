@@ -72,6 +72,10 @@ fn render(request: Value) -> Result<Value, Box<dyn std::error::Error>> {
         fs::create_dir_all(parent)?;
     }
     let mut file = fs::File::create(&output)?;
+    // Optional diagnostic-only, eight-channel f32 capture at the output rate.
+    // Render one sample at a time to observe actual state, without changing DSP.
+    let source_path = request["sourceOutput"].as_str().map(PathBuf::from);
+    let mut source_file = source_path.as_ref().map(|path| fs::File::create(path).map(io::BufWriter::new)).transpose()?;
     let mut segments = Vec::new();
     let mut offset = 0;
     let pairs: Vec<_> = if continuous {
@@ -122,7 +126,21 @@ fn render(request: Value) -> Result<Value, Box<dyn std::error::Error>> {
         let mut trace = Vec::new();
         let mut elapsed = 0;
         for block in samples.chunks_mut(128) {
-            e.render(block);
+            if let Some(capture) = source_file.as_mut() {
+                for sample in block.iter_mut() {
+                    e.render(std::slice::from_mut(sample));
+                    let v = e.voice();
+                    let port = v.airway.glottis_port;
+                    let openings = v.body_cover.openings();
+                    for value in [v.airway.net.port_area[port], v.airway.net.u[port],
+                        v.body_cover.measured_f0, v.body_cover.q, openings[0], openings[1], openings[2],
+                        v.glottis.params.f0] {
+                        capture.write_all(&(value as f32).to_le_bytes())?;
+                    }
+                }
+            } else {
+                e.render(block);
+            }
             elapsed += block.len();
             if continuous {
                 let v = e.voice();
@@ -153,7 +171,10 @@ fn render(request: Value) -> Result<Value, Box<dyn std::error::Error>> {
         segments.push(segment);
         offset += n;
     }
-    Ok(json!({"output":output,"sampleRate":fs,"segments":segments}))
+    if let Some(capture) = source_file.as_mut() { capture.flush()?; }
+    Ok(json!({"output":output,"sampleRate":fs,"segments":segments,
+        "sourceCapture":source_path.map(|path| json!({"file":path,"sampleRate":fs,
+            "channels":["area","flow","motionHz","q","lowerArea","middleArea","upperArea","targetHz"]}))}))
 }
 fn main() {
     for line in io::stdin().lock().lines() {
