@@ -377,6 +377,7 @@ async function main() {
         };
         const out: string[] = [];
         for (const input of document.querySelectorAll<HTMLInputElement>(".enc-input")) {
+          if(input.matches(":disabled"))continue;
           const enc = input.closest(".encoder")!;
           if (!enc.checkVisibility()) continue;
           const box = () => {
@@ -404,7 +405,7 @@ async function main() {
     // every encoder page of the screens on the right (each page has its own labels)
     const pages = async (state: string) => {
       await steady(state);
-      const tabs = page.locator(".right .enc-tab");
+      const tabs = page.locator(".right .enc-tab:visible");
       for (let i = 1; i < (await tabs.count()); i++) {
         await tabs.nth(i).click();
         const name = `${state}, controls page ${(await tabs.nth(i).textContent())?.trim()}`;
@@ -454,6 +455,20 @@ async function main() {
       }
       // (the plugin sings what the host plays: no tunes, no clips)
       if (m === "sing" && !plugin) {
+        // Editors are collapsed in the daily flow; inspect their controls explicitly too.
+        const editors=page.locator(".singing-editor");
+        for(let i=0;i<await editors.count();i++){
+          await editors.nth(i).evaluate(el=>{
+            (el as HTMLDetailsElement).open=true;
+            el.querySelectorAll("details").forEach(d=>d.open=true);
+          });
+          await check(`sing, editor ${i+1}`);
+          await pages(`sing, editor ${i+1}`);
+          await editors.nth(i).evaluate(el=>{
+            (el as HTMLDetailsElement).open=false;
+            el.querySelectorAll("details").forEach(d=>d.open=false);
+          });
+        }
         // a tune singing the lyrics, then a recorded clip offered to save
         await page.locator(".lyrics textarea").fill("a line of words long enough to keep on singing\nand a second line to be sure");
         await page.getByRole("button", { name: /^Sing$/ }).click();

@@ -341,7 +341,7 @@ async function run(viewport: { width: number; height: number }, tag: string) {
   await page.close();
 }
 
-// an arrow key moves every encoder, on every page of Sing and Beatbox: on one whose value is
+// an arrow key moves every visible encoder page of Sing and Beatbox (editors have a separate harness): on one whose value is
 // rounded (Key, Tempo), an arrow once moved a thousandth of the dial and the rounding put it back
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -351,7 +351,7 @@ async function run(viewport: { width: number; height: number }, tag: string) {
   let turned = 0;
   for (const mode of ["Sing", "Beatbox"]) {
     await page.getByRole("radio", { name: mode }).click();
-    const tabs = page.locator(".right .enc-tab");
+    const tabs = page.locator(".right .enc-tab:visible");
     for (let t = 0; t < Math.max(1, await tabs.count()); t++) {
       if (await tabs.count()) await tabs.nth(t).click();
       // Collapsed advanced sections and automatic/locked parameters are intentionally not
