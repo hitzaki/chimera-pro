@@ -13,9 +13,10 @@ const errors = [], checks = [];
 try {
   const page = await browser.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("http://127.0.0.1:5317/", { waitUntil: "networkidle" });
+  await page.goto(process.env.CHIMERA_URL??"http://127.0.0.1:5318/", { waitUntil: "networkidle" });
   if (await page.locator("html").getAttribute("lang") === "en") await page.locator(".language-switch").click();
   await page.getByRole("radio", { name: "演唱", exact: true }).click();
+  await page.getByText("编辑音色 · 身体 / 组织 / 声音质感",{exact:true}).click();
   await page.getByLabel("待演唱的歌词", { exact: true }).fill("");
   await page.getByText("身体结构 · 停播后应用", { exact: true }).click();
   await page.getByRole("slider", { name: "整体尺寸", exact: true }).fill("0");
@@ -56,7 +57,8 @@ try {
   checks.push("Leaving Sing removes overrides and restores the original anatomy.");
   await page.getByRole("radio", { name: "演唱", exact: true }).click();
   await page.waitForFunction(() => Math.abs(window.__chimeraEngine.latest.singing.body[0] - 1.15) < 0.001);
-  await page.getByRole("button", { name: "恢复演唱控制默认值", exact: true }).click();
+  await page.getByText("编辑音色 · 身体 / 组织 / 声音质感",{exact:true}).click();
+  await page.getByRole("button", { name: "恢复已保存的音色", exact: true }).click();
   await page.waitForFunction(() => window.__chimeraEngine.latest.singing.body[0] === 1);
   for (const size of [390, 768, 1440]) {
     await page.setViewportSize({ width: size, height: 1000 });

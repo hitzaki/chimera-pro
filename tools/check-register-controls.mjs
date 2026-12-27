@@ -14,13 +14,19 @@ const errors = [], checks = [], samples = [];
 try {
   const page = await browser.newPage();
   page.on("pageerror", e => errors.push(e.message));
-  await page.goto(process.env.CHIMERA_URL ?? "http://127.0.0.1:5317/", { waitUntil: "networkidle" });
+  await page.goto(process.env.CHIMERA_URL ?? "http://127.0.0.1:5318/", { waitUntil: "networkidle" });
   if (await page.locator("html").getAttribute("lang") === "en") await page.locator(".language-switch").click();
   await page.getByRole("radio", { name: "演唱", exact: true }).click();
+  const open=async text=>{
+    const summary=page.locator("summary").filter({hasText:text});
+    if(!await summary.evaluate(el=>el.parentElement.open))await summary.click();
+  };
+  await open("编辑音色 ·");await open("声带模型与组织");
   await page.getByLabel("待演唱的歌词", { exact: true }).fill("");
   const model = page.getByRole("combobox", { name: "发声模型", exact: true });
   const style = page.getByRole("combobox", { name: "唱法取向", exact: true });
   await model.selectOption("physical");
+  await open("编辑演唱习惯 ·");await open("默认唱法与张力");
   await style.selectOption("1");
   await page.locator(".keys .key.white").first().focus();
   await page.keyboard.down("a");
@@ -51,10 +57,13 @@ try {
   await page.getByRole("radio", {name:"演唱",exact:true}).click();
   await page.waitForFunction(() => window.__chimeraEngine.latest.register.physical);
   checks.push("Leaving Sing restores the original engine; returning restores experimental settings.");
-  await page.getByRole("button", {name:"恢复演唱控制默认值",exact:true}).click();
+  await open("编辑音色 ·");await open("声带模型与组织");await open("编辑演唱习惯 ·");
+  await page.getByRole("button", {name:"恢复已保存的音色",exact:true}).click();
+  await page.getByRole("button", {name:"恢复已保存的习惯",exact:true}).click();
   await page.waitForFunction(() => !window.__chimeraEngine.latest.register.physical);
   assert.equal(await model.inputValue(), "parametric");
   await model.selectOption("physical");
+  await open("默认唱法与张力");
   for (const width of [390,768,1440]) {
     await page.setViewportSize({width,height:1000});
     await page.waitForTimeout(150);
