@@ -1,6 +1,6 @@
 import type { Gesture, Plan, SungNote, Syllable, BodyMix } from "../wasm/types.ts";
 import type { RegisterControls } from "../wasm/singing.ts";
-import {cleanVowelRelease} from "./release.ts";
+import {cleanSingingRelease} from "./release.ts";
 
 export interface PerformanceNote { midi:number|null; beats:number; syllable:string; breath:number; vibrato:number|null; style:number|null; }
 export interface Performance {format:"chimera-performance";version:1;name:string;bpm:number;notes:PerformanceNote[];}
@@ -50,11 +50,14 @@ export function compilePerformance(p:Performance,body:BodyMix,base:RegisterContr
   const vibratoSpans:{start:number;end:number;depth:number}[]=[];
   let phrase:SungNote[]=[],phraseStart=t;
   let phraseDynamics:Gesture[]=[];
+  const phraseStarts:number[]=[],releases:{gesture:Gesture;phrase:number}[]=[];
   const flush=()=>{
     if(!phrase.length)return;
     const plan=planSong(phrase,{body,bpm:p.bpm,t0:phraseStart,vibrato:0});
     // Replace the planner's global vibrato with the explicit per-note envelopes.
-    const released=cleanVowelRelease({...plan,gestures:[...phraseDynamics,...plan.gestures]});
+    const released=cleanSingingRelease({...plan,gestures:[...phraseDynamics,...plan.gestures]});
+    phraseStarts.push(plan.segments[0]?.t0??phraseStart);
+    for(const gesture of released.gestures)if(gesture.label==="phonation release")releases.push({gesture,phrase:phraseStarts.length-1});
     gestures.push(...released.gestures.filter(g=>g.label!=="vibrato"));segments.push(...plan.segments);end=Math.max(end,plan.end);
     phrase=[];phraseDynamics=[];
   };
@@ -94,6 +97,15 @@ export function compilePerformance(p:Performance,body:BodyMix,base:RegisterContr
     t+=duration;
   }
   flush();
+  const omitted=new Set<Gesture>();
+  for(const {gesture,phrase} of releases){
+    const next=phraseStarts[phrase+1];
+    if(next===undefined)continue;
+    const hold=next-0.02-gesture.rampOut;
+    if(hold<gesture.t0)omitted.add(gesture);
+    else gesture.t1=Math.min(gesture.t1,hold);
+  }
+  if(omitted.size)for(let i=gestures.length-1;i>=0;i--)if(omitted.has(gestures[i]))gestures.splice(i,1);
   for(const span of vibratoSpans){
     const duration=span.end-span.start;
     if(span.depth>0&&duration>0.3)gestures.push({t0:span.start+0.22,t1:span.end-0.05,rampIn:Math.min(0.3,duration/3),rampOut:0.04,strength:4,targets:{vibrato:span.depth},label:"vibrato"});

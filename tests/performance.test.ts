@@ -87,3 +87,15 @@ test("compiled exercise produces sound, silence in rests and release at the end"
   expect(rms(restStart+0.35,plan.times[1][0]-0.15)).toBeLessThan(0.003);
   expect(rms(plan.end+0.5,plan.end+0.9)).toBeLessThan(0.001);
 });
+
+test("ending closure is cleared before the next phrase's actual consonant onset",()=>{
+  for(const beats of [0.25,0.5,1,2]){
+    const p=parsePerformance(JSON.stringify({format:"chimera-performance",version:1,name:"Release and next onset",bpm:120,notes:[
+      {midi:57,beats:2,syllable:"ah",breath:1,vibrato:0,style:null},
+      {midi:null,beats,syllable:"",breath:1,vibrato:0,style:null},
+      {midi:60,beats:2,syllable:"la",breath:1,vibrato:0,style:null}]}));
+    const plan=compilePerformance(p,body,defaultRegister(),t=>lyricsToSyllables(t,"en"),planSong);
+    const next=plan.segments.find(s=>s.ipa==="l")!.t0;
+    for(const g of plan.gestures.filter(g=>g.label==="phonation release"&&g.t0<next))expect(g.t1+g.rampOut).toBeLessThanOrEqual(next-0.019999);
+  }
+});

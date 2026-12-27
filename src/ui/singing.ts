@@ -15,7 +15,7 @@ import { hasHan, lyricsToSyllables, type DialectPreset, type Lang, type Syllable
 import { planSong, planNoteOn, planNoteOff, planMelisma } from "../wasm/engine.ts";
 import { EXHALE_LABEL } from "../wasm/engine.ts";
 import { singingGestures } from "./singingControls.ts";
-import {cleanVowelRelease} from "../song/release.ts";
+import {cleanSingingRelease,SINGING_RELEASE_TAG} from "../song/release.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { compilePerformance, type Performance } from "../song/performance.ts";
 import { useSingingControls } from "./singingControls.ts";
@@ -270,6 +270,7 @@ function parentOf(syls: Syllable[], i: number): Syllable {
 }
 
 function startNote(syl: Syllable, midi: number, velocity: number, body: BodyMix, text: string): void {
+  engine.release(SINGING_RELEASE_TAG);
   const t = now();
   const tag = nextTag;
   nextTag += 2;
@@ -463,7 +464,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   const bpm = tune.bpm * st.tempo;
   const t0 = 0.35;
   const planned = planSong(notes, { body, bpm, t0, vibrato: inPlugin?st.vibrato:songVibrato(st.vibrato) });
-  const plan = inPlugin?planned:cleanVowelRelease(planned);
+  const plan = inPlugin?planned:cleanSingingRelease(planned);
   hooks.onStart?.();
   const beat = 60 / bpm;
   let t = t0;
@@ -535,6 +536,7 @@ export function tickSinging(): void {
 
 /** Stop everything sung (leaving Sing mode, changing body): demo, notes and endings. */
 export function stopSinging(): void {
+  engine.release(SINGING_RELEASE_TAG);
   stopDemo();
   if (sounding) {
     engine.release(sounding.tag);

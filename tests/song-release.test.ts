@@ -1,9 +1,9 @@
 import {expect,test} from "bun:test";
-import {cleanVowelRelease} from "../src/song/release.ts";
+import {cleanSingingRelease,SINGING_RELEASE_TAG} from "../src/song/release.ts";
 import type {Plan} from "../src/wasm/types.ts";
 import {initEngine,WasmVoice} from "./harness.ts";
 await initEngine();
-const {planSong}=await import("../src/wasm/engine.ts");
+const {planSong,planNoteOn}=await import("../src/wasm/engine.ts");
 const plan=(kind="vowel"):Plan=>({end:2,segments:[{ipa:kind==="vowel"?"ɑ":"f",kind,t0:1,t1:2}],gestures:[
   {t0:.5,t1:2.015,rampIn:.04,rampOut:.05,strength:1,targets:{breath:1},label:"breath"},
   {t0:1,t1:1.98,rampIn:.06,rampOut:.04,strength:4,targets:{breath:.9},label:"performance dynamics"},
@@ -11,30 +11,30 @@ const plan=(kind="vowel"):Plan=>({end:2,segments:[{ipa:kind==="vowel"?"ɑ":"f",k
   {t0:1.22,t1:1.95,rampIn:.3,rampOut:.04,strength:4,targets:{vibrato:35},label:"vibrato"},
 ]});
 test("vowel release coordinates pressure and dynamics without an added exhalation",()=>{
-  const original=plan(),copy=structuredClone(original),next=cleanVowelRelease(original);
+  const original=plan(),copy=structuredClone(original),next=cleanSingingRelease(original);
   expect(next.gestures.some(g=>g.label==="exhale")).toBe(false);
   for(const g of next.gestures.filter(g=>g.targets.breath!==undefined)){
     expect(g.t1).toBe(1.95);expect(g.t1+g.rampOut).toBeLessThanOrEqual(2);
   }
-  expect(next.gestures.at(-1)).toBe(original.gestures.at(-1));
+  expect(next.gestures.find(g=>g.label==="vibrato")).toBe(original.gestures.at(-1));
+  expect(next.gestures.at(-1)!.targets.closure).toBe(1);
   expect(next.segments).toBe(original.segments);expect(next.end).toBe(original.end);
-  expect(original).toEqual(copy);expect(cleanVowelRelease(next)).toEqual(next);
+  expect(original).toEqual(copy);expect(cleanSingingRelease(next)).toEqual(next);
 });
-test("final consonants, empty plans and earlier phrase releases stay untouched",()=>{
-  const consonant=plan("consonant");expect(cleanVowelRelease(consonant)).toBe(consonant);
-  const empty={...plan(),segments:[]};expect(cleanVowelRelease(empty)).toBe(empty);
+test("unknown segment kinds, empty plans and earlier phrase releases stay untouched",()=>{
+  const consonant=plan("consonant");expect(cleanSingingRelease(consonant)).toBe(consonant);
+  const empty={...plan(),segments:[]};expect(cleanSingingRelease(empty)).toBe(empty);
   const earlier={...plan().gestures[2],t0:.3,t1:.4};
   const p=plan();p.gestures.unshift(earlier);
-  expect(cleanVowelRelease(p).gestures[0]).toBe(earlier);
+  expect(cleanSingingRelease(p).gestures[0]).toBe(earlier);
   const short=plan();short.segments[0].t0=1.9;
-  expect(cleanVowelRelease(short).gestures[0].t1).toBeCloseTo(1.975,8);
+  expect(cleanSingingRelease(short).gestures[0].t1).toBeCloseTo(1.975,8);
 });
 
-test("actual vowel release lowers the high-frequency tail and preserves the held sound",()=>{
-  for(const midi of [55,57,64]){
+for(const midi of [55,57,64])test(`actual vowel release at MIDI ${midi} lowers the high-frequency tail and preserves the held sound`,()=>{
     const before=planSong([{midi,beats:3,syl:{text:"ah",onset:[],nucleus:{ipa:"ɑ",stress:1},coda:[],wordEnd:true,phraseEnd:false}}],
       {body:{female:0,child:0},bpm:120,t0:.5,vibrato:0});
-    const after=cleanVowelRelease(before),end=before.segments.at(-1)!.t1;
+    const after=cleanSingingRelease(before),end=before.segments.at(-1)!.t1;
     const render=(p:Plan)=>{const voice=new WasmVoice();voice.schedule(p.gestures,0,true);return voice.render(Math.ceil((end+.5)*48000));};
     const a=render(before),b=render(after);
     expect(a.subarray(0,Math.floor((end-.2)*48000))).toEqual(b.subarray(0,Math.floor((end-.2)*48000)));
@@ -46,5 +46,34 @@ test("actual vowel release lowers the high-frequency tail and preserves the held
     expect(tail(b)).toBeLessThan(tail(a)*0.5);
     const late=b.subarray(Math.floor((end+.3)*48000),Math.floor((end+.4)*48000));
     expect(Math.sqrt(late.reduce((s,x)=>s+x*x,0)/late.length)).toBeLessThan(1e-4);
+});
+
+test("final nasal and obstruent sounds keep their gestures before fold closure",()=>{
+  for(const coda of ["n","m","ŋ","f","s","t","k"]){
+    const before=planSong([{midi:57,beats:3,syl:{text:coda,onset:[],nucleus:{ipa:"ɑ",stress:1},coda:[{ipa:coda}],wordEnd:true,phraseEnd:false}}],
+      {body:{female:0,child:0},bpm:120,t0:.5,vibrato:0});
+    const after=cleanSingingRelease(before),closure=after.gestures.at(-1)!;
+    expect(after.gestures.slice(0,-1)).toEqual(before.gestures);
+    expect(closure.tag).toBe(SINGING_RELEASE_TAG);
+    const begin=closure.t0-closure.rampIn;
+    if(["f","s","t","k"].includes(coda)){
+      const aspiration=before.gestures.filter(g=>g.targets.abduction!==undefined&&g.label!=="exhale"&&g.t1>=before.segments.at(-1)!.t0);
+      for(const g of aspiration)expect(begin+1e-9).toBeGreaterThanOrEqual(g.t1+g.rampOut);
+    }
   }
+});
+
+test("a new live note releases the ending hold instead of being muted",()=>{
+  const syl={text:"ah",onset:[],nucleus:{ipa:"ɑ",stress:1},coda:[],wordEnd:true,phraseEnd:false};
+  const plan=cleanSingingRelease(planSong([{midi:57,beats:3,syl}],{body:{female:0,child:0},bpm:120,t0:.5,vibrato:0}));
+  const levels=[];
+  for(const cancel of [false,true]){
+    const voice=new WasmVoice();voice.schedule(plan.gestures,0,true);voice.render(Math.ceil((plan.end+.4)*48000));
+    if(cancel)voice.release(SINGING_RELEASE_TAG);
+    voice.schedule(planNoteOn(syl,60,{body:{female:0,child:0},vibrato:0,tag:100}),.006);
+    const audio=voice.render(12000).subarray(4800);
+    levels.push(Math.sqrt(audio.reduce((s,x)=>s+x*x,0)/audio.length));
+  }
+  expect(levels[1]).toBeGreaterThan(0.01);
+  expect(levels[0]).toBeLessThan(levels[1]*0.2);
 });
