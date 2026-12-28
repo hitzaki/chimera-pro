@@ -3,7 +3,7 @@
  * (big numerals in each control's colour). Shared by the 2D and 3D anatomy views.
  */
 import { TEXT, V } from "../colors.ts";
-import { dot, ipaGlyph, label, LABEL_MIN } from "./vector.ts";
+import { dot, ipaGlyph, label, labelWidth, LABEL_MIN } from "./vector.ts";
 
 /** an OP-1 style readout in the space under the chin */
 export interface Slot {
@@ -78,7 +78,9 @@ function drawReadoutsCompact(ctx: CanvasRenderingContext2D, layout: ReadoutLayou
   four.forEach((s, i) => {
     const cx = 12 + i * cw;
     dot(ctx, cx + 4, y0, 3, s.color);
-    label(ctx, s.label.toUpperCase(), cx + 12, y0 + 3, { size: LABEL_MIN, color: s.color, ls: 0.14 });
+    const text=s.label.toUpperCase(),options={size:LABEL_MIN,color:s.color,ls:0.14};
+    const labelX=Math.max(12,Math.min(cx+12,w-8-labelWidth(ctx,text,options)));
+    label(ctx, text, labelX, y0 + 3, options);
     const by = y0 + 18 + big;
     if (s.ipa) ipaGlyph(ctx, cx + big * 0.5, by, s.value, big * 1.4, s.color);
     else label(ctx, s.value.toUpperCase(), cx, by, { size: s.value.length > 3 ? big * 0.62 : big, color: s.color, weight: "m", ls: 0.02 });
