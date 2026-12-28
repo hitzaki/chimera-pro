@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { VoiceProfile } from "./voiceProfiles.ts";
+import {useVoiceChoice} from "./voiceChoice.ts";
 
 export interface SongAdjustments {
   pressure: number; breathiness: number; brightness: number;
@@ -46,7 +47,8 @@ export function applySong(profile:VoiceProfile,a:SongAdjustments):VoiceProfile {
   if(a.style!==null)s.register.style=a.style;
   p.vibrato=songVibrato(p.vibrato,a);return p;
 }
-export const SONG_STORAGE="chimera-pro.song-adjustments.v1";
+export const SONG_STORAGE="chimera-pro.song-adjustments.v2";
+const storageKey=()=>useVoiceChoice.getState().id==="male"?`${SONG_STORAGE}.reference`:SONG_STORAGE;
 export function settingsForSong(key:string):SongAdjustments {
   const kept=useSongAdjustments.getState().kept;
   return Object.hasOwn(kept,key)?structuredClone(kept[key]):neutralSong();
@@ -59,7 +61,7 @@ export const useSongAdjustments=create<State>((set,get)=>{
   const persist=(kept:Record<string,SongAdjustments>)=>{
     if(get().readFailed)throw new Error("本曲设置未能读取，已保留原数据。 / Existing song settings could not be read; original data preserved.");
     if(Object.keys(kept).length>200)throw new Error("Maximum 200 song adjustments");
-    localStorage.setItem(SONG_STORAGE,JSON.stringify(kept));
+    localStorage.setItem(storageKey(),JSON.stringify(kept));
   };
   return {key:"",value:neutralSong(),kept:{},error:"",initialized:false,readFailed:false,preview:false,rangeShift:0,
     select:key=>{
@@ -67,7 +69,7 @@ export const useSongAdjustments=create<State>((set,get)=>{
       let kept=get().kept;
       if(!get().initialized){
         try{
-          const raw=localStorage.getItem(SONG_STORAGE);
+          const raw=localStorage.getItem(storageKey());
           if(raw){
             if(raw.length>500000)throw new Error("Song settings exceed 500 KB");
             const data=JSON.parse(raw);

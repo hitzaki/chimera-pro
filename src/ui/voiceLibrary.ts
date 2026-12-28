@@ -5,26 +5,23 @@ import { inPlugin } from "../audio/pluginBridge.ts";
 import { useStore } from "./store.ts";
 import { useSing, stopSinging } from "./singing.ts";
 import { useSingingControls } from "./singingControls.ts";
-import jay from "./profiles/jay-reference.json";
+import {browserVoicePreset} from "./voicePresets.ts";
+import {useVoiceChoice,readVoiceChoice,VOICE_CHOICE_STORAGE,type VoiceChoice} from "./voiceChoice.ts";
+import {useSongAdjustments,neutralSong} from "./songAdjustments.ts";
 import { validateProfile } from "./voiceProfiles.ts";
-import { baseProfile, splitProfile, combineProfile, readLibrary, writeLibrary, type Timbre, type SingingHabit, type VoiceLibrary } from "./voiceLibraryData.ts";
+import { splitProfile, combineProfile, readLibrary, writeLibrary, type Timbre, type SingingHabit, type VoiceLibrary } from "./voiceLibraryData.ts";
 
-const basic=baseProfile(DEFAULT_SOURCE);
+const basic=browserVoicePreset("latest-d",DEFAULT_SOURCE);
 export const naturalHabit=splitProfile(basic,DEFAULT_SOURCE).habit;
 naturalHabit.name="自然";naturalHabit.notes="默认颤音和起收音设置。";
-export const steadyHabit: SingingHabit={...structuredClone(naturalHabit),name:"平稳",notes:"减少颤音和音高漂移，使用较短滑音。",
-  vibrato:0,macros:{...naturalHabit.macros,drift:0},timing:{...naturalHabit.timing,glide:0.03,onsetBreath:0}};
 export const builtinTones=[
-  ...(["male","female","child"] as const).map((id,i)=>({id,data:splitProfile({...basic,name:["默认男声","默认女声","默认童声"][i],body:{female:i===1?1:0,child:i===2?1:0}},DEFAULT_SOURCE).tone})),
-  {id:"jay",data:splitProfile(validateProfile(jay,ARTIC_SPECS),DEFAULT_SOURCE).tone},
+  ...(["male","latest-d"] as const).map(id=>({id,data:splitProfile(browserVoicePreset(id,DEFAULT_SOURCE),DEFAULT_SOURCE).tone})),
 ];
-builtinTones[3].data.recommended.name="参考档案的演唱设置";
-builtinTones[3].data.recommended.notes="沿用参考档案的工程设置；尚未拟合周杰伦的演唱习惯。";
-export const builtinHabits=[{id:"natural",data:naturalHabit},{id:"steady",data:steadyHabit}];
+export const builtinHabits: {id:string;data:SingingHabit}[]=[];
 interface State extends VoiceLibrary {initialized:boolean;busy:boolean;error:string;notice:string; blockedStorage:boolean}
-export const useVoiceLibrary=create<State>(()=>({tones:[],habits:[],toneId:"male",habitId:"recommended",initialized:false,busy:false,error:"",notice:"",blockedStorage:false}));
-export const toneEntries=()=>[...builtinTones,...useVoiceLibrary.getState().tones];
-export const habitEntries=()=>[...builtinHabits,...useVoiceLibrary.getState().habits];
+export const useVoiceLibrary=create<State>(()=>({tones:[],habits:[],toneId:"latest-d",habitId:"recommended",initialized:false,busy:false,error:"",notice:"",blockedStorage:false}));
+export const toneEntries=()=>builtinTones;
+export const habitEntries=()=>builtinHabits;
 export const selectedTone=()=>toneEntries().find(e=>e.id===useVoiceLibrary.getState().toneId)?.data??builtinTones[0].data;
 export const selectedHabit=()=>useVoiceLibrary.getState().habitId==="recommended"?selectedTone().recommended:habitEntries().find(e=>e.id===useVoiceLibrary.getState().habitId)?.data??naturalHabit;
 export function captureVoice(){
@@ -44,6 +41,16 @@ function install(tone:Timbre,habit:SingingHabit,rebuild:boolean){
   if(rebuild)useStore.getState().setBody(p.body);
   useSing.getState().setVibrato(p.vibrato);
 }
+function installChosenPreset(id:VoiceChoice){
+  const p=browserVoicePreset(id,DEFAULT_SOURCE);
+  const key=useSongAdjustments.getState().key;
+  useVoiceChoice.setState({id});
+  useSongAdjustments.setState({initialized:false,kept:{},value:neutralSong(),error:"",readFailed:false});
+  useSongAdjustments.getState().select(key);
+  useSingingControls.getState().edit(structuredClone(p.settings));
+  useStore.getState().setBody(p.body);
+  useSing.getState().setVibrato(p.vibrato);
+}
 /** Stop score, held notes and tails before any airway rebuild; never silently restart a song. */
 export async function stopForVoiceEditor(){
   stopSinging();useStore.setState({heldNotes:[]});useStore.getState().setHold(false);engine.gate(0);
@@ -61,21 +68,23 @@ async function change(action:()=>void){
   finally{useVoiceLibrary.setState({busy:false});}
 }
 export async function initializeVoiceLibrary(){
-  if(useVoiceLibrary.getState().initialized)return;
+  if(useVoiceLibrary.getState().initialized){
+    if(!inPlugin)await change(()=>installChosenPreset(useVoiceChoice.getState().id));
+    return;
+  }
   useVoiceLibrary.setState({initialized:true});
   if(inPlugin)return; // Host/project owns plugin state; browser library must not overwrite it.
   try{
     const state=readLibrary(localStorage,ARTIC_SPECS,DEFAULT_SOURCE);
-    if(![...builtinTones,...state.tones].some(e=>e.id===state.toneId))state.toneId="male";
-    if(state.habitId!=="recommended"&&![...builtinHabits,...state.habits].some(e=>e.id===state.habitId))state.habitId="recommended";
+    state.toneId=readVoiceChoice(localStorage);state.habitId="recommended";
     useVoiceLibrary.setState(state);
-    install(selectedTone(),selectedHabit(),true);
-  }catch(e){useVoiceLibrary.setState({error:String(e instanceof Error?e.message:e),blockedStorage:true});}
+    installChosenPreset(state.toneId as VoiceChoice);
+  }catch(e){useVoiceLibrary.setState({error:String(e instanceof Error?e.message:e),blockedStorage:true});installChosenPreset("latest-d");}
 }
 export const chooseTone=(id:string)=>change(()=>{
   const t=toneEntries().find(e=>e.id===id);if(!t)throw new Error("Unknown voice");
-  const h=useVoiceLibrary.getState().habitId==="recommended"?t.data.recommended:captureVoice().habit;
-  persist({...library(),toneId:id});install(t.data,h,true);
+  localStorage.setItem(VOICE_CHOICE_STORAGE,id);
+  useVoiceLibrary.setState({toneId:id,habitId:"recommended"});installChosenPreset(id as VoiceChoice);
 });
 export const chooseHabit=(id:string)=>change(()=>{
   const h=id==="recommended"?selectedTone().recommended:habitEntries().find(e=>e.id===id)?.data;

@@ -44,7 +44,7 @@ export function parsePerformance(json:string):Performance {
 
 /** Rest boundaries split phrases. Register changes run on the audio clock, not UI timers. */
 export function compilePerformance(p:Performance,body:BodyMix,base:RegisterControls,
-  syllables:(text:string)=>Syllable[],planSong:(notes:SungNote[],o:{body:BodyMix;bpm:number;t0:number;vibrato:number})=>Plan,defaultVibrato=35):PerformancePlan {
+  syllables:(text:string)=>Syllable[],planSong:(notes:SungNote[],o:{body:BodyMix;bpm:number;t0:number;vibrato:number})=>Plan,defaultVibrato=35,optimizeRelease=true):PerformancePlan {
   const gestures:Gesture[]=[],segments:Plan["segments"]=[],registerEvents:RegisterEvent[]=[],times:[number,number][]=[],rows:number[]=[];
   const beat=60/p.bpm;let t=0.5,end=0.5;
   const vibratoSpans:{start:number;end:number;depth:number}[]=[];
@@ -55,7 +55,8 @@ export function compilePerformance(p:Performance,body:BodyMix,base:RegisterContr
     if(!phrase.length)return;
     const plan=planSong(phrase,{body,bpm:p.bpm,t0:phraseStart,vibrato:0});
     // Replace the planner's global vibrato with the explicit per-note envelopes.
-    const released=cleanSingingRelease({...plan,gestures:[...phraseDynamics,...plan.gestures]});
+    const combined={...plan,gestures:[...phraseDynamics,...plan.gestures]};
+    const released=optimizeRelease?cleanSingingRelease(combined):combined;
     phraseStarts.push(plan.segments[0]?.t0??phraseStart);
     for(const gesture of released.gestures)if(gesture.label==="phonation release")releases.push({gesture,phrase:phraseStarts.length-1});
     gestures.push(...released.gestures.filter(g=>g.label!=="vibrato"));segments.push(...plan.segments);end=Math.max(end,plan.end);

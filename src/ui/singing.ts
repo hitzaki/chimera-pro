@@ -17,6 +17,7 @@ import { EXHALE_LABEL } from "../wasm/engine.ts";
 import { singingGestures } from "./singingControls.ts";
 import {cleanSingingRelease,SINGING_RELEASE_TAG} from "../song/release.ts";
 import {loadLocalCatalog,loadLocalScore} from "../song/localScores.ts";
+import {useVoiceChoice} from "./voiceChoice.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { compilePerformance, type Performance } from "../song/performance.ts";
 import { useSingingControls } from "./singingControls.ts";
@@ -485,7 +486,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   const bpm = tune.bpm * st.tempo;
   const t0 = 0.35;
   const planned = planSong(notes, { body, bpm, t0, vibrato: inPlugin?st.vibrato:songVibrato(st.vibrato) });
-  const plan = inPlugin?planned:cleanSingingRelease(planned);
+  const plan = inPlugin||useVoiceChoice.getState().id==="male"?planned:cleanSingingRelease(planned);
   hooks.onStart?.();
   const beat = 60 / bpm;
   let t = t0;
@@ -516,7 +517,7 @@ export async function playPerformance(performance:Performance,body:BodyMix,ready
   const effective=applySong({format:"chimera-voice",version:1,name:"Performance",notes:"",body,
     settings:{register:personal.register,controls:personal.controls,structure:personal.structure,macros:personal.macros,vibratoDelay:personal.vibratoDelay,vibratoFade:personal.vibratoFade},vibrato:st.vibrato},adjustment);
   const plan=compilePerformance(performance,body,effective.settings.register,
-    text=>lyricsToSyllables(text,st.lang,st.dialect),planSong,effective.vibrato);
+    text=>lyricsToSyllables(text,st.lang,st.dialect),planSong,effective.vibrato,useVoiceChoice.getState().id!=="male");
   hooks.onStart?.();
   const id=engine.schedule({...plan,gestures:singingGestures(plan.gestures)});
   const voiced=plan.rows.map(i=>performance.notes[i]);

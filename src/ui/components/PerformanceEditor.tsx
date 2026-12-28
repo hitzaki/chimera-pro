@@ -10,6 +10,7 @@ import { useStore } from "../store.ts";
 import { playPerformance,stopSinging,useSing } from "../singing.ts";
 import { applySong,settingsForSong,useSongAdjustments } from "../songAdjustments.ts";
 import { LocalScores } from "./LocalScores.tsx";
+import {useVoiceChoice} from "../voiceChoice.ts";
 
 const KEPT="chimera-pro.performance.v1";
 export function PerformanceEditor({zh,locked}:{zh:boolean;locked:boolean}) {
@@ -48,7 +49,7 @@ export function PerformanceEditor({zh,locked}:{zh:boolean;locked:boolean}) {
           if(sing.lang==="en")await g2p.load().catch(()=>{});
           if(p.notes.some(n=>hasHan(n.syllable)))await mandarin.load().catch(()=>{});
           const profile=validateProfile(applySong({format:"chimera-voice",version:1,name:p.name,notes:"",body:base.body,settings:{register:s.register,controls:s.controls,structure:s.structure,macros:{...base.source,...s.macros},vibratoDelay:s.vibratoDelay,vibratoFade:s.vibratoFade},vibrato:sing.vibrato},settingsForSong(`performance:${p.name}`)),ARTIC_SPECS);
-          const plan=compilePerformance(p,base.body,profile.settings.register,text=>lyricsToSyllables(text,sing.lang,sing.dialect),planSong,profile.vibrato);
+          const plan=compilePerformance(p,base.body,profile.settings.register,text=>lyricsToSyllables(text,sing.lang,sing.dialect),planSong,profile.vibrato,useVoiceChoice.getState().id!=="male");
           plan.gestures=singingGestures(plan.gestures);
           const wav=await renderPerformance(plan,profile,setProgress,abort.current.signal);
           setAudio(URL.createObjectURL(new Blob([wav],{type:"audio/wav"})));
