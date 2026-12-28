@@ -8,6 +8,14 @@ const context=await chromium.launchPersistentContext(resolve(output,'profile'),{
 const errors=[];
 try{
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{window.__palateEdges=[];const draw=CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){
+   if(text==='SOFT PALATE'&&this.canvas.closest?.('dialog')&&window.__palateEdges.length<10){
+    window.__palateEdges.push({right:x+this.measureText(text).width,width:this.canvas.getBoundingClientRect().width});
+   }
+   return draw.call(this,text,x,y,...rest);
+  };
+ });
  await page.goto(process.env.CHIMERA_URL??'http://127.0.0.1:5318/',{waitUntil:'networkidle'});
  if(await page.locator('html').getAttribute('lang')==='en')await page.locator('.language-switch').click();
  await page.getByRole('radio',{name:'演唱',exact:true}).click();
@@ -28,6 +36,12 @@ try{
  await page.getByRole('button',{name:'停止',exact:true}).click();await page.waitForFunction(()=>window.__chimeraEngine.latest.t.gate<.01);
  await page.reload({waitUntil:'networkidle'});assert.equal(await menu.inputValue(),local.value);
  for(const width of [390,768,1440]){await page.setViewportSize({width,height:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:resolve(output,`local-song-${width}.png`),fullPage:true});}
+ await page.setViewportSize({width:375,height:812});
+ if(await page.locator('html').getAttribute('lang')!=='en')await page.locator('.language-switch').click();
+ await page.locator('.voice-picker select').first().selectOption('@edit');await page.getByRole('dialog').waitFor();
+ await page.waitForFunction(()=>window.__palateEdges.length>0);
+ const edges=await page.evaluate(()=>window.__palateEdges);assert(edges.every(e=>e.width>0&&e.right<=e.width-7));
+ await page.keyboard.press('Escape');
  assert.deepEqual(errors,[]);await writeFile(resolve(output,'result.json'),JSON.stringify({run,errors,checks:['Local minute entry is immediately after Songbie; plays real audio, retains the voice, shows its words, stops and survives reload.','Phone/tablet/desktop have no horizontal overflow.']},null,2));
  console.log(JSON.stringify({run,errors}));
 }finally{await context.close();}
