@@ -38,10 +38,12 @@ try{
  for(const width of [390,768,1440]){await page.setViewportSize({width,height:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:resolve(output,`local-song-${width}.png`),fullPage:true});}
  await page.setViewportSize({width:375,height:812});
  if(await page.locator('html').getAttribute('lang')!=='en')await page.locator('.language-switch').click();
- await page.locator('.voice-picker select').first().selectOption('@edit');await page.getByRole('dialog').waitFor();
- await page.waitForFunction(()=>window.__palateEdges.length>0);
- const edges=await page.evaluate(()=>window.__palateEdges);assert(edges.every(e=>e.width>0&&e.right<=e.width-7));
- await page.keyboard.press('Escape');
+ if(await page.locator('.voice-picker option[value="@edit"]').count()){
+  await page.locator('.voice-picker select').first().selectOption('@edit');await page.getByRole('dialog').waitFor();
+  await page.waitForFunction(()=>window.__palateEdges.length>0);
+  const edges=await page.evaluate(()=>window.__palateEdges);assert(edges.every(e=>e.width>0&&e.right<=e.width-7));
+  await page.keyboard.press('Escape');
+ }
  assert.deepEqual(errors,[]);await writeFile(resolve(output,'result.json'),JSON.stringify({run,errors,checks:['Local minute entry is immediately after Songbie; plays real audio, retains the voice, shows its words, stops and survives reload.','Phone/tablet/desktop have no horizontal overflow.']},null,2));
  console.log(JSON.stringify({run,errors}));
 }finally{await context.close();}

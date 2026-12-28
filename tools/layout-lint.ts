@@ -458,9 +458,11 @@ async function main() {
       }
       // (the plugin sings what the host plays: no tunes, no clips)
       if (m === "sing" && !plugin) {
-        // Editors are collapsed in the daily flow; inspect their controls explicitly too.
-        for(let i=0;i<2;i++){
-          await page.locator(".voice-picker select").nth(i).selectOption("@edit");
+        // Inspect archive editors only in builds that expose them. The focused
+        // reference/D picker intentionally has no editable preset actions.
+        const editablePickers=page.locator('.voice-picker select').filter({has:page.locator('option[value="@edit"]')});
+        for(let i=0;i<await editablePickers.count();i++){
+          await editablePickers.nth(i).selectOption("@edit");
           const editor=page.locator("dialog[open]");await editor.waitFor();
           await editor.evaluate(el=>el.querySelectorAll("details").forEach(d=>d.open=true));
           await check(`sing, editor ${i+1}`);
