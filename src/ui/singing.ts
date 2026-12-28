@@ -16,6 +16,7 @@ import { planSong, planNoteOn, planNoteOff, planMelisma } from "../wasm/engine.t
 import { EXHALE_LABEL } from "../wasm/engine.ts";
 import { singingGestures } from "./singingControls.ts";
 import {cleanSingingRelease,SINGING_RELEASE_TAG} from "../song/release.ts";
+import {loadLocalCatalog,loadLocalScore} from "../song/localScores.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { compilePerformance, type Performance } from "../song/performance.ts";
 import { useSingingControls } from "./singingControls.ts";
@@ -91,7 +92,7 @@ function kept(): { lyrics: string; lang: Lang; dialect: DialectPreset; tune: str
       lyrics: typeof k.lyrics === "string" ? k.lyrics : d.lyrics,
       lang: k.lang === "tr" || k.lang === "es" || k.lang === "fi" ? k.lang : d.lang,
       dialect: k.dialect === "rioplatense" || k.dialect === "castellano" ? k.dialect : d.dialect,
-      tune: TUNES.some((t) => t.id === k.tune) ? (k.tune as string) : d.tune,
+      tune: TUNES.some((t) => t.id === k.tune)||(typeof k.tune==="string"&&k.tune.startsWith("local:")&&k.tune.length<=106) ? (k.tune as string) : d.tune,
       tempo: typeof k.tempo === "number" && k.tempo >= 0.5 && k.tempo <= 1.5 ? k.tempo : d.tempo,
       key: typeof k.key === "number" && Math.abs(k.key) <= 12 ? Math.round(k.key) : d.key,
     };
@@ -154,7 +155,7 @@ export const useSing = create<SingState>((set, get) => ({
     const song = TUNES.find((t) => t.id === id);
     const words = song?.lyrics;
     const { lyrics, lang } = get();
-    const asWritten = TUNES.some((t) => t.lyrics === lyrics);
+    const asWritten = TUNES.some((t) => t.lyrics === lyrics)||get().tune.startsWith("local:");
     if (words !== undefined) {
       // a demo song brings its words; one in a Latin-script language sets EN/TR/ES/FI to it (another
       // script is read by its own front end, so the language stays as chosen). The player's own
@@ -427,6 +428,26 @@ engine.onPlanned((m) => {
  * singing. `hooks` follow the run: onStart only once nothing can cancel it before it's sent.
  */
 export async function playTune(id: string, body: BodyMix, ready?: () => Promise<void>, hooks: TuneHooks = {}): Promise<boolean> {
+  if(!inPlugin&&id.startsWith("local:")){
+    stopSinging();const token=demoToken;
+    const entry=(await loadLocalCatalog()).find(item=>`local:${item.id}`===id&&item.menu);
+    if(!entry)throw Error("本地片段未安装 / Local song is unavailable");
+    const score=await loadLocalScore(entry);
+    if(token!==demoToken)return false;
+    const state=useSing.getState();
+    const performance={...score,bpm:score.bpm*state.tempo,notes:score.notes.map(n=>({...n,midi:n.midi===null?null:n.midi+state.key}))};
+    if(useSingingControls.getState().register.physical&&performance.notes.some(n=>n.midi!==null&&(n.midi<48||n.midi>75)))
+      throw Error("此片段原调超出实验物理声源音域，请先选择男性参数化声源试听。 / Use the parametric voice for this excerpt's original range.");
+    const began=await playPerformance(performance,body,ready,hooks);
+    if(began&&demoRun){
+      if(ownWords===null)ownWords={lyrics:state.lyrics,lang:state.lang};
+      const voiced=performance.notes.filter(n=>n.midi!==null);
+      const syllables=voiced.map(n=>n.syllable==="-"?{...AH,text:"-",melisma:true}:lyricsToSyllables(n.syllable||"ah",state.lang,state.dialect)[0]??AH);
+      useSing.setState({lyrics:voiced.map(n=>n.syllable||"ah").join(" "),syllables,cursor:0});
+      demoRun.from=voiced.map((_,i)=>i);
+    }
+    return began;
+  }
   const tune = TUNES.find((t) => t.id === id);
   if (!tune) return false;
   stopSinging();
@@ -483,7 +504,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
 }
 
 /** User-authored notes with explicit rests and per-note dynamics, vibrato and register intent. */
-export async function playPerformance(performance:Performance,body:BodyMix,ready?:()=>Promise<void>):Promise<boolean> {
+export async function playPerformance(performance:Performance,body:BodyMix,ready?:()=>Promise<void>,hooks:TuneHooks={}):Promise<boolean> {
   stopSinging();const token=demoToken;
   useSongAdjustments.getState().select(`performance:${performance.name}`);
   await ready?.();
@@ -496,12 +517,13 @@ export async function playPerformance(performance:Performance,body:BodyMix,ready
     settings:{register:personal.register,controls:personal.controls,structure:personal.structure,macros:personal.macros,vibratoDelay:personal.vibratoDelay,vibratoFade:personal.vibratoFade},vibrato:st.vibrato},adjustment);
   const plan=compilePerformance(performance,body,effective.settings.register,
     text=>lyricsToSyllables(text,st.lang,st.dialect),planSong,effective.vibrato);
+  hooks.onStart?.();
   const id=engine.schedule({...plan,gestures:singingGestures(plan.gestures)});
   const voiced=plan.rows.map(i=>performance.notes[i]);
   const parent:number[]=[];
   voiced.forEach((n,i)=>parent.push(n.syllable==="-"&&i>0?parent[i-1]:i));
   demoRun={id,times:plan.times,midi:voiced.map(n=>n.midi!),text:voiced.map(n=>n.syllable),
-    shown:parent.map(i=>voiced[i].syllable||"ah"),parent,from:voiced.map(()=>-1),end:plan.end,offset:null,hooks:{}};
+    shown:parent.map(i=>voiced[i].syllable||"ah"),parent,from:voiced.map(()=>-1),end:plan.end,offset:null,hooks};
   useSing.setState({playing:"performance",at:-1});return true;
 }
 

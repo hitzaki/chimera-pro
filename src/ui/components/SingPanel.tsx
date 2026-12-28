@@ -4,6 +4,7 @@ import { inPlugin } from "../../audio/pluginBridge.ts";
 import { useStore } from "../store.ts";
 import { useSing, playTune, stopSinging, soundingSyllable, sungNow, ensureDictionary } from "../singing.ts";
 import { TUNE_MENU } from "../../song/tunes.ts";
+import {loadLocalCatalog,type LocalScoreEntry} from "../../song/localScores.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { canRecord, Clip } from "../../song/record.ts";
 import { mouthWords } from "../mouthWords.ts";
@@ -157,6 +158,11 @@ function LegacySongControls() {
  * replaces it. Record video sings it again into a clip of the face screen (Share and Save once it's done).
  */
 function SingActions() {
+  const [localSongs,setLocalSongs]=useState<LocalScoreEntry[]>([]);
+  useEffect(()=>{const controller=new AbortController();
+    void loadLocalCatalog(controller.signal).then(items=>{if(!controller.signal.aborted)setLocalSongs(items.filter(i=>i.menu));}).catch(()=>{});
+    return()=>controller.abort();
+  },[]);
   const start = useStore((s) => s.start);
   const playing = useSing((s) => s.playing);
   const tune = useSing((s) => s.tune);
@@ -246,12 +252,14 @@ function SingActions() {
         label="Tune"
         icon="note"
         value={tune}
-        options={TUNE_MENU.map(({ tune: t, group }) => ({ value: t.id, label: t.name, group }))}
+        options={TUNE_MENU.flatMap(({ tune: t, group }) => [{ value: t.id, label: t.name, group },
+          ...(t.id==="song:送别"?localSongs.map(score=>({value:`local:${score.id}`,label:score.name+(score.draft?"（待校对）":""),group})):[])])}
         onChange={(id) => {
           setTune(id);
           if ((playing || pending) && !recording) sing(id);
         }}
       />
+      {tune.startsWith("local:")&&<p className="song-play-error local-song-note">{localSongs.find(s=>`local:${s.id}`===tune)?.source}</p>}
       {canRecord() && (
         <Chip toggle={false} onClick={() => (recording ? stop() : sing(tune, true))} title={t("Sing it again and record the face into a video")}>
           {recording ? "Cancel" : "Record video"}
